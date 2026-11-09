@@ -6,6 +6,8 @@ const express = require("express");
 const cors = require("cors");
 const pool = require("./config/db");
 const productRoutes = require("./routes/productRoutes");
+const stockRoutes = require("./routes/stockRoutes");
+const salesRoutes = require("./routes/salesRoutes");
 
 const app = express();
 
@@ -13,6 +15,8 @@ app.use(cors());
 app.use(express.json());
 app.use("/api/products", productRoutes);
 app.use("/api/categories", categoryRoutes);
+app.use("/api/stock", stockRoutes);
+app.use("/api/sales", salesRoutes);
 
 app.get("/", (req, res) => {
   res.json({

@@ -3,7 +3,7 @@ const express = require("express");
 const router = express.Router();
 const pool = require("../config/db");
 
-// GET /api/products - Retrieve all products
+// GET: Retrieve all products
 router.get("/", async (req, res) => {
   try {
     const [products] = await pool.query(`
@@ -25,18 +25,18 @@ router.get("/", async (req, res) => {
     res.json({
       success: true,
       count: products.length,
-      data: products,
+      data: products
     });
   } catch (error) {
     console.error("Failed to fetch products:", error.message);
-
     res.status(500).json({
       success: false,
-      message: "Failed to retrieve products",
+      message: "Failed to retrieve products."
     });
   }
 });
 
+// POST: Add a new product
 router.post("/", async (req, res) => {
   const {
     name,
@@ -45,34 +45,37 @@ router.post("/", async (req, res) => {
     purchase_price,
     selling_price,
     stock_quantity,
-    reorder_level,
+    reorder_level
   } = req.body;
+
+  const validNumber = (value) =>
+    value !== undefined &&
+    value !== null &&
+    value !== "" &&
+    Number.isFinite(Number(value)) &&
+    Number(value) >= 0;
+
+  const validInteger = (value) =>
+    validNumber(value) && Number.isInteger(Number(value));
 
   if (
     typeof name !== "string" ||
     !name.trim() ||
     typeof sku !== "string" ||
     !sku.trim() ||
-    selling_price === undefined ||
-    !Number.isFinite(Number(selling_price)) ||
-    Number(selling_price) < 0 ||
-    (purchase_price !== undefined &&
-      (!Number.isFinite(Number(purchase_price)) ||
-        Number(purchase_price) < 0)) ||
-    (stock_quantity !== undefined &&
-      (!Number.isInteger(Number(stock_quantity)) ||
-        Number(stock_quantity) < 0)) ||
-    (reorder_level !== undefined &&
-      (!Number.isInteger(Number(reorder_level)) ||
-        Number(reorder_level) < 0)) ||
+    !validNumber(selling_price) ||
+    (purchase_price !== undefined && !validNumber(purchase_price)) ||
+    (stock_quantity !== undefined && !validInteger(stock_quantity)) ||
+    (reorder_level !== undefined && !validInteger(reorder_level)) ||
     (category_id !== undefined &&
       category_id !== null &&
+      category_id !== "" &&
       (!Number.isInteger(Number(category_id)) ||
         Number(category_id) <= 0))
   ) {
     return res.status(400).json({
       success: false,
-      message: "Please provide valid product details.",
+      message: "Please provide valid product details."
     });
   }
 
@@ -85,49 +88,47 @@ router.post("/", async (req, res) => {
       [
         name.trim(),
         sku.trim(),
-        category_id || null,
-        purchase_price ?? 0,
-        selling_price,
-        stock_quantity ?? 0,
-        reorder_level ?? 5,
+        category_id ? Number(category_id) : null,
+        purchase_price === undefined ? 0 : Number(purchase_price),
+        Number(selling_price),
+        stock_quantity === undefined ? 0 : Number(stock_quantity),
+        reorder_level === undefined ? 5 : Number(reorder_level)
       ]
     );
 
     res.status(201).json({
       success: true,
       message: "Product added successfully.",
-      productId: result.insertId,
+      productId: result.insertId
     });
   } catch (error) {
     if (error.code === "ER_DUP_ENTRY") {
       return res.status(409).json({
         success: false,
-        message: "This SKU already exists.",
+        message: "This SKU already exists."
       });
     }
 
     if (error.code === "ER_NO_REFERENCED_ROW_2") {
       return res.status(400).json({
         success: false,
-        message: "The selected category does not exist.",
+        message: "The selected category does not exist."
       });
     }
 
     console.error("Failed to add product:", error.message);
-
     res.status(500).json({
       success: false,
-      message: "Failed to add product.",
+      message: "Failed to add product."
     });
   }
 });
-// PATCH /api/products/:id
-// Update selected fields of a product
+
+// PATCH: Update product details
 router.patch("/:id", async (req, res) => {
   const { id } = req.params;
-  const { selling_price } = req.body;
+  const { selling_price, stock_quantity } = req.body;
 
-  // Validate product ID
   if (!/^[1-9]\d*$/.test(id)) {
     return res.status(400).json({
       success: false,
@@ -135,22 +136,54 @@ router.patch("/:id", async (req, res) => {
     });
   }
 
-  // For now, allow updating only the selling price
-  if (
-    selling_price === undefined ||
-    !Number.isFinite(Number(selling_price)) ||
-    Number(selling_price) < 0
-  ) {
+  const updates = [];
+  const values = [];
+
+  if (selling_price !== undefined) {
+    if (
+      selling_price === "" ||
+      !Number.isFinite(Number(selling_price)) ||
+      Number(selling_price) < 0
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid selling price."
+      });
+    }
+
+    updates.push("selling_price = ?");
+    values.push(Number(selling_price));
+  }
+
+  if (stock_quantity !== undefined) {
+    if (
+      stock_quantity === "" ||
+      !Number.isInteger(Number(stock_quantity)) ||
+      Number(stock_quantity) < 0
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid stock quantity."
+      });
+    }
+
+    updates.push("stock_quantity = ?");
+    values.push(Number(stock_quantity));
+  }
+
+  if (updates.length === 0) {
     return res.status(400).json({
       success: false,
-      message: "Please provide a valid selling_price."
+      message: "No valid fields provided for update."
     });
   }
 
   try {
+    values.push(Number(id));
+
     const [result] = await pool.execute(
-      "UPDATE products SET selling_price = ? WHERE id = ?",
-      [Number(selling_price), Number(id)]
+      `UPDATE products SET ${updates.join(", ")} WHERE id = ?`,
+      values
     );
 
     if (result.affectedRows === 0) {
@@ -169,7 +202,7 @@ router.patch("/:id", async (req, res) => {
 
     res.json({
       success: true,
-      message: "Product price updated successfully."
+      message: "Product updated successfully."
     });
   } catch (error) {
     console.error("Failed to update product:", error.message);
@@ -180,12 +213,10 @@ router.patch("/:id", async (req, res) => {
   }
 });
 
-
-/* DELETE /api/products/:id */
+// DELETE: Delete a product
 router.delete("/:id", async (req, res) => {
   const { id } = req.params;
 
-  // Validate product ID
   if (!/^[1-9]\d*$/.test(id)) {
     return res.status(400).json({
       success: false,
@@ -212,13 +243,11 @@ router.delete("/:id", async (req, res) => {
     });
   } catch (error) {
     console.error("Failed to delete product:", error.message);
-
     res.status(500).json({
       success: false,
       message: "Failed to delete product."
     });
   }
 });
-
 
 module.exports = router;

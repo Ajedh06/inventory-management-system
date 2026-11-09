@@ -622,3 +622,32 @@ nav {
     grid-template-columns: 1fr;
   }
 }
+.form-grid select {
+  width: 100%;
+  padding: 11px;
+  border: 1px solid #dfe1eb;
+  border-radius: 7px;
+  background-color: #ffffff;
+  color: #222222;
+  font: inherit;
+  cursor: pointer;
+}
+
+.form-grid select:focus {
+  outline: 2px solid #c9c4ff;
+  border-color: #5c50e8;
+}
+.delete-button {
+  margin-left: 8px;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 6px;
+  background: #fee2e2;
+  color: #b91c1c;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.delete-button:hover {
+  background: #fecaca;
+}
