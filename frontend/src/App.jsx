@@ -13,6 +13,9 @@ function App() {
   const [loginLoading, setLoginLoading] = useState(false);
   const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [products, setProducts] = useState([]);
+  const [productSearch, setProductSearch] = useState("");
+  const [productCategoryFilter, setProductCategoryFilter] = useState("all");
+  const [productStockFilter, setProductStockFilter] = useState("all");
   const [loading, setLoading] = useState(true);
   const [categories, setCategories] = useState([]);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
@@ -48,6 +51,8 @@ const [lastInvoice, setLastInvoice] = useState(null);
 const [salesHistory, setSalesHistory] = useState([]);
 const [salesReportItems, setSalesReportItems] = useState([]);
 const [salesLoading, setSalesLoading] = useState(false);
+const [salesFromDate, setSalesFromDate] = useState("");
+const [salesToDate, setSalesToDate] = useState("");
 
 const [users, setUsers] = useState([]);
 const [usersLoading, setUsersLoading] = useState(false);
@@ -270,8 +275,15 @@ async function handleAddProduct(event) {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          name: editingProduct.name.trim(),
+          sku: editingProduct.sku.trim(),
+          category_id: editingProduct.category_id
+            ? Number(editingProduct.category_id)
+            : null,
+          purchase_price: Number(editingProduct.purchase_price),
           selling_price: Number(editingProduct.selling_price),
           stock_quantity: Number(editingProduct.stock_quantity),
+          reorder_level: Number(editingProduct.reorder_level),
         }),
       });
       const result = await response.json();
@@ -744,6 +756,25 @@ async function handleAddProduct(event) {
     .sort((a, b) => Number(a.stock_quantity) - Number(b.stock_quantity));
   const lowStockCount = lowStockProducts.length;
 
+  const filteredProducts = products.filter((product) => {
+    const query = productSearch.trim().toLocaleLowerCase();
+    const matchesSearch =
+      !query ||
+      String(product.name ?? "").toLocaleLowerCase().includes(query) ||
+      String(product.sku ?? "").toLocaleLowerCase().includes(query);
+    const matchesCategory =
+      productCategoryFilter === "all" ||
+      (productCategoryFilter === "uncategorized"
+        ? product.category_id == null || product.category_id === ""
+        : String(product.category_id) === productCategoryFilter);
+    const isLowStock =
+      Number(product.stock_quantity) <= Number(product.reorder_level ?? 0);
+    const matchesStock =
+      productStockFilter === "all" ||
+      (productStockFilter === "low" ? isLowStock : !isLowStock);
+    return matchesSearch && matchesCategory && matchesStock;
+  });
+
   const inventoryValue = products.reduce((total, product) =>
     total + Number(product.purchase_price || 0) * Number(product.stock_quantity || 0), 0
   );
@@ -754,7 +785,113 @@ async function handleAddProduct(event) {
       maximumFractionDigits: 2
     })}`;
 
+  // Export the currently visible (filtered) products as an Excel-friendly CSV file.
+  function exportProductsCSV() {
+    const columns = [
+      "Product ID",
+      "Product Name",
+      "SKU",
+      "Category",
+      "Purchase Price",
+      "Selling Price",
+      "Available Stock",
+      "Reorder Level",
+      "Stock Status",
+    ];
+
+    const escapeCSV = (value) => {
+      let text = String(value ?? "");
+      // Prevent spreadsheet formula execution for text fields.
+      if (/^[\s]*[=+@]/.test(text) || /^[\s]*-[^0-9]/.test(text)) {
+        text = `'${text}`;
+      }
+      return `"${text.replace(/"/g, '""')}"`;
+    };
+
+    const rows = filteredProducts.map((product) => [
+      product.id,
+      product.name,
+      product.sku,
+      product.category_name || "Uncategorized",
+      Number(product.purchase_price || 0).toFixed(2),
+      Number(product.selling_price || 0).toFixed(2),
+      product.stock_quantity,
+      product.reorder_level ?? 0,
+      Number(product.stock_quantity) <= Number(product.reorder_level ?? 0)
+        ? "Low stock"
+        : "In stock",
+    ]);
+
+    const csvContent = [columns, ...rows]
+      .map((row) => row.map(escapeCSV).join(","))
+      .join("\r\n");
+    const blob = new Blob(["\uFEFF", csvContent], {
+      type: "text/csv;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `inventrack-products-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }
+
   const validSales = salesHistory.filter((sale) => !Number.isNaN(new Date(sale.created_at).getTime()));
+  const invalidSalesDateRange =
+    Boolean(salesFromDate && salesToDate && salesFromDate > salesToDate);
+  const filteredSales = validSales.filter((sale) => {
+    if (invalidSalesDateRange) return false;
+    const saleDate = new Date(sale.created_at);
+    if (salesFromDate) {
+      const from = new Date(`${salesFromDate}T00:00:00`);
+      if (saleDate < from) return false;
+    }
+    if (salesToDate) {
+      const dayAfterTo = new Date(`${salesToDate}T00:00:00`);
+      dayAfterTo.setDate(dayAfterTo.getDate() + 1);
+      if (saleDate >= dayAfterTo) return false;
+    }
+    return true;
+  });
+
+  function exportSalesCSV() {
+    const columns = [
+      "Invoice Number",
+      "Customer",
+      "Customer Phone",
+      "Date",
+      "Subtotal",
+      "GST",
+      "Grand Total",
+    ];
+    const escapeCSV = (value) =>
+      `"${String(value ?? "").replace(/"/g, '""')}"`;
+    const rows = filteredSales.map((sale) => [
+      sale.invoice_number,
+      sale.customer_name || "Walk-in customer",
+      sale.customer_phone || "",
+      sale.created_at ? new Date(sale.created_at).toLocaleString("en-IN") : "",
+      Number(sale.subtotal || 0).toFixed(2),
+      Number(sale.gst_amount || 0).toFixed(2),
+      Number(sale.grand_total || 0).toFixed(2),
+    ]);
+    const csvContent = [columns, ...rows]
+      .map((row) => row.map(escapeCSV).join(","))
+      .join("\r\n");
+    const blob = new Blob(["\uFEFF", csvContent], {
+      type: "text/csv;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `inventrack-sales-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
   const weekStart = new Date();
@@ -768,6 +905,7 @@ async function handleAddProduct(event) {
   const salesThisWeek = validSales.filter((sale) => new Date(sale.created_at) >= weekStart);
   const salesThisMonth = validSales.filter((sale) => new Date(sale.created_at) >= monthStart);
   const sumGrandTotal = (rows) => rows.reduce((total, sale) => total + Number(sale.grand_total || 0), 0);
+  const filteredSalesTotal = sumGrandTotal(filteredSales);
 
   const dailySales = Array.from({ length: 7 }, (_, index) => {
     const day = new Date();
@@ -1140,22 +1278,165 @@ async function handleAddProduct(event) {
                 </div>
               </div>
 
+              <div
+                style={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  alignItems: "end",
+                  gap: "12px",
+                  marginBottom: "20px",
+                }}
+              >
+                <label style={{ display: "grid", gap: "6px", flex: "2 1 220px", color: "#334155", fontWeight: 600 }}>
+                  Search products
+                  <input
+                    type="search"
+                    placeholder="Search by name or SKU"
+                    value={productSearch}
+                    onChange={(event) => setProductSearch(event.target.value)}
+                    style={{ width: "100%", padding: "11px", border: "1px solid #cbd5e1", borderRadius: "8px", color: "#0f172a", background: "#fff" }}
+                  />
+                </label>
+                <label style={{ display: "grid", gap: "6px", flex: "1 1 160px", color: "#334155", fontWeight: 600 }}>
+                  Category
+                  <select
+                    value={productCategoryFilter}
+                    onChange={(event) => setProductCategoryFilter(event.target.value)}
+                    style={{ width: "100%", padding: "11px", border: "1px solid #cbd5e1", borderRadius: "8px", color: "#0f172a", background: "#fff" }}
+                  >
+                    <option value="all">All categories</option>
+                    <option value="uncategorized">Uncategorized</option>
+                    {categories.map((category) => (
+                      <option key={category.id} value={String(category.id)}>{category.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <label style={{ display: "grid", gap: "6px", flex: "1 1 160px", color: "#334155", fontWeight: 600 }}>
+                  Stock status
+                  <select
+                    value={productStockFilter}
+                    onChange={(event) => setProductStockFilter(event.target.value)}
+                    style={{ width: "100%", padding: "11px", border: "1px solid #cbd5e1", borderRadius: "8px", color: "#0f172a", background: "#fff" }}
+                  >
+                    <option value="all">All stock statuses</option>
+                    <option value="in">In stock</option>
+                    <option value="low">Low stock</option>
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => { setProductSearch(""); setProductCategoryFilter("all"); setProductStockFilter("all"); }}
+                  style={{ padding: "11px 15px", borderRadius: "8px", border: "1px solid #cbd5e1", background: "#f8fafc", color: "#334155", cursor: "pointer" }}
+                >
+                  Clear filters
+                </button>
+                <button
+                  type="button"
+                  onClick={exportProductsCSV}
+                  disabled={filteredProducts.length === 0}
+                  style={{
+                    padding: "11px 15px",
+                    borderRadius: "8px",
+                    border: "none",
+                    background: filteredProducts.length === 0 ? "#cbd5e1" : "#16834a",
+                    color: "#ffffff",
+                    cursor: filteredProducts.length === 0 ? "not-allowed" : "pointer",
+                    fontWeight: 600,
+                  }}
+                >
+                  ↓ Export Products
+                </button>
+              </div>
+              {!loading && !error && (
+                <p style={{ marginBottom: "14px", color: "#475569" }}>
+                  Showing {filteredProducts.length} of {products.length} products
+                </p>
+              )}
+
               {editingProduct && (
                 <form className="add-product-form" onSubmit={handleEditProduct}>
                   <h3>Edit Product: {editingProduct.name}</h3>
                   <div className="form-grid">
                     <label>
-                      Selling Price
-                      <input type="number" min="0" step="0.01" required
-                        value={editingProduct.selling_price}
+                      Product Name *
+                      <input
+                        type="text"
+                        required
+                        value={editingProduct.name ?? ""}
+                        onChange={(e) => setEditingProduct({ ...editingProduct, name: e.target.value })}
+                      />
+                    </label>
+
+                    <label>
+                      SKU *
+                      <input
+                        type="text"
+                        required
+                        value={editingProduct.sku ?? ""}
+                        onChange={(e) => setEditingProduct({ ...editingProduct, sku: e.target.value })}
+                      />
+                    </label>
+
+                    <label>
+                      Category
+                      <select
+                        value={editingProduct.category_id ?? ""}
+                        onChange={(e) => setEditingProduct({ ...editingProduct, category_id: e.target.value })}
+                      >
+                        <option value="">Uncategorized</option>
+                        {categories.map((category) => (
+                          <option key={category.id} value={category.id}>
+                            {category.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <label>
+                      Purchase Price *
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        required
+                        value={editingProduct.purchase_price ?? ""}
+                        onChange={(e) => setEditingProduct({ ...editingProduct, purchase_price: e.target.value })}
+                      />
+                    </label>
+
+                    <label>
+                      Selling Price *
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        required
+                        value={editingProduct.selling_price ?? ""}
                         onChange={(e) => setEditingProduct({ ...editingProduct, selling_price: e.target.value })}
                       />
                     </label>
+
                     <label>
-                      Stock Quantity
-                      <input type="number" min="0" step="1" required
-                        value={editingProduct.stock_quantity}
+                      Stock Quantity *
+                      <input
+                        type="number"
+                        min="0"
+                        step="1"
+                        required
+                        value={editingProduct.stock_quantity ?? ""}
                         onChange={(e) => setEditingProduct({ ...editingProduct, stock_quantity: e.target.value })}
+                      />
+                    </label>
+
+                    <label>
+                      Reorder Level *
+                      <input
+                        type="number"
+                        min="0"
+                        step="1"
+                        required
+                        value={editingProduct.reorder_level ?? "5"}
+                        onChange={(e) => setEditingProduct({ ...editingProduct, reorder_level: e.target.value })}
                       />
                     </label>
                   </div>
@@ -1305,6 +1586,8 @@ async function handleAddProduct(event) {
                 </p>
               ) : products.length === 0 ? (
                 <p className="table-message">No products found.</p>
+              ) : filteredProducts.length === 0 ? (
+                <p className="table-message">No products match your filters. Try clearing the search or filters.</p>
               ) : (
                 <div className="table-wrapper">
                   <table className="products-table">
@@ -1322,7 +1605,7 @@ async function handleAddProduct(event) {
                     </thead>
 
                     <tbody>
-                      {products.map((product) => (
+                      {filteredProducts.map((product) => (
                         <tr key={product.id}>
                           <td className="product-name">
                             {product.name}
@@ -1365,8 +1648,13 @@ async function handleAddProduct(event) {
       setShowAddForm(false);
       setEditingProduct({
         ...product,
-        selling_price: String(product.selling_price),
-        stock_quantity: String(product.stock_quantity),
+        name: product.name ?? "",
+        sku: product.sku ?? "",
+        category_id: product.category_id ?? "",
+        purchase_price: String(product.purchase_price ?? 0),
+        selling_price: String(product.selling_price ?? 0),
+        stock_quantity: String(product.stock_quantity ?? 0),
+        reorder_level: String(product.reorder_level ?? 5),
       });
     }}
   >
@@ -1767,7 +2055,13 @@ async function handleAddProduct(event) {
                                 max={products.find((p) => Number(p.id) === Number(item.product_id))?.stock_quantity ?? 1}
                                 value={item.quantity}
                                 onChange={(e) => updateCartQuantity(item.product_id, e.target.value)}
-                                style={{ width: "80px" }}
+                                style={{
+                                  width: "80px",
+                                  backgroundColor: "#ffffff",
+                                  color: "#222222",
+                                  border: "1px solid #cbd5e1",
+                                  colorScheme: "light",
+                                }}
                               />
                             </td>
                             <td>{formatCurrency(item.unit_price * item.quantity)}</td>
@@ -1915,7 +2209,7 @@ async function handleAddProduct(event) {
                       </tr>
                     </thead>
                     <tbody>
-                      {salesHistory.map((sale) => (
+                      {filteredSales.map((sale) => (
                         <tr key={sale.id}>
                           <td className="product-name">{sale.invoice_number}</td>
                           <td>{sale.customer_name || "Walk-in customer"}</td>
@@ -1948,6 +2242,53 @@ async function handleAddProduct(event) {
                 <p className="table-message">Loading sales reports...</p>
               ) : (
                 <>
+                  <div className="add-product-form" style={{ marginTop: "18px", marginBottom: "22px" }}>
+                    <h3>Filter Sales by Date</h3>
+                    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "end", gap: "14px" }}>
+                      <label style={{ display: "grid", gap: "6px", color: "#334155", fontWeight: 600 }}>
+                        From Date
+                        <input
+                          type="date"
+                          value={salesFromDate}
+                          onChange={(event) => setSalesFromDate(event.target.value)}
+                          style={{ padding: "10px", border: "1px solid #cbd5e1", borderRadius: "8px", color: "#0f172a", backgroundColor: "#ffffff", colorScheme: "light" }}
+                        />
+                      </label>
+                      <label style={{ display: "grid", gap: "6px", color: "#334155", fontWeight: 600 }}>
+                        To Date
+                        <input
+                          type="date"
+                          value={salesToDate}
+                          min={salesFromDate || undefined}
+                          onChange={(event) => setSalesToDate(event.target.value)}
+                          style={{ padding: "10px", border: "1px solid #cbd5e1", borderRadius: "8px", color: "#0f172a", backgroundColor: "#ffffff", colorScheme: "light" }}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => { setSalesFromDate(""); setSalesToDate(""); }}
+                        style={{ padding: "11px 15px", borderRadius: "8px", border: "1px solid #cbd5e1", background: "#f8fafc", color: "#334155", cursor: "pointer" }}
+                      >
+                        Clear dates
+                      </button>
+                      <button
+                        type="button"
+                        onClick={exportSalesCSV}
+                        disabled={filteredSales.length === 0 || invalidSalesDateRange}
+                        style={{ padding: "11px 15px", borderRadius: "8px", border: "none", background: filteredSales.length === 0 || invalidSalesDateRange ? "#cbd5e1" : "#16834a", color: "#fff", cursor: filteredSales.length === 0 || invalidSalesDateRange ? "not-allowed" : "pointer", fontWeight: 600 }}
+                      >
+                        ↓ Export Sales to Excel
+                      </button>
+                    </div>
+                    {invalidSalesDateRange ? (
+                      <p className="form-message">From Date cannot be later than To Date.</p>
+                    ) : (
+                      <p style={{ marginTop: "12px", color: "#475569" }}>
+                        {filteredSales.length} invoice(s) · Total revenue: <strong>{formatCurrency(filteredSalesTotal)}</strong>
+                      </p>
+                    )}
+                  </div>
+
                   <div className="stats">
                     <div className="stat-card">
                       <div className="stat-icon purple">₹</div>
@@ -2031,11 +2372,11 @@ async function handleAddProduct(event) {
                   <div className="section-heading" style={{ marginTop: "28px" }}>
                     <div>
                       <h2>Recent Transactions</h2>
-                      <p>All invoices saved in your database.</p>
+                      <p>Invoices matching the selected date range.</p>
                     </div>
                   </div>
-                  {salesHistory.length === 0 ? (
-                    <p className="table-message">No sales recorded yet. Create an invoice in Billing first.</p>
+                  {filteredSales.length === 0 ? (
+                    <p className="table-message">{salesHistory.length === 0 ? "No sales recorded yet. Create an invoice in Billing first." : "No invoices match the selected date range."}</p>
                   ) : (
                     <div className="table-wrapper">
                       <table className="products-table">
