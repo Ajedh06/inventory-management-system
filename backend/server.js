@@ -8,7 +8,8 @@ const pool = require("./config/db");
 const productRoutes = require("./routes/productRoutes");
 const stockRoutes = require("./routes/stockRoutes");
 const salesRoutes = require("./routes/salesRoutes");
-
+const authRoutes = require("./routes/authRoutes");
+const userRoutes = require("./routes/userRoutes");
 const app = express();
 
 app.use(cors());
@@ -17,7 +18,8 @@ app.use("/api/products", productRoutes);
 app.use("/api/categories", categoryRoutes);
 app.use("/api/stock", stockRoutes);
 app.use("/api/sales", salesRoutes);
-
+app.use("/api/auth", authRoutes);
+app.use("/api/users", userRoutes);
 app.get("/", (req, res) => {
   res.json({
     message: "Inventory Management API is running",

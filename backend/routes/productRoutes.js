@@ -2,8 +2,15 @@
 const express = require("express");
 const router = express.Router();
 const pool = require("../config/db");
+const {
+  authenticateToken,
+  requireAdmin,
+} = require("../middleware/authMiddleware");
 
-// GET: Retrieve all products
+// All product routes require login
+router.use(authenticateToken);
+
+// GET: Retrieve all products (Admin and Salesman)
 router.get("/", async (req, res) => {
   try {
     const [products] = await pool.query(`
@@ -25,18 +32,18 @@ router.get("/", async (req, res) => {
     res.json({
       success: true,
       count: products.length,
-      data: products
+      data: products,
     });
   } catch (error) {
     console.error("Failed to fetch products:", error.message);
     res.status(500).json({
       success: false,
-      message: "Failed to retrieve products."
+      message: "Failed to retrieve products.",
     });
   }
 });
 
-// POST: Add a new product
+// POST: Add a new product (Admin and Salesman)
 router.post("/", async (req, res) => {
   const {
     name,
@@ -45,7 +52,7 @@ router.post("/", async (req, res) => {
     purchase_price,
     selling_price,
     stock_quantity,
-    reorder_level
+    reorder_level,
   } = req.body;
 
   const validNumber = (value) =>
@@ -65,7 +72,9 @@ router.post("/", async (req, res) => {
     !sku.trim() ||
     !validNumber(selling_price) ||
     (purchase_price !== undefined && !validNumber(purchase_price)) ||
-    (stock_quantity !== undefined && !validInteger(stock_quantity)) ||
+    (req.user.role === "admin" &&
+      stock_quantity !== undefined &&
+      !validInteger(stock_quantity)) ||
     (reorder_level !== undefined && !validInteger(reorder_level)) ||
     (category_id !== undefined &&
       category_id !== null &&
@@ -75,9 +84,17 @@ router.post("/", async (req, res) => {
   ) {
     return res.status(400).json({
       success: false,
-      message: "Please provide valid product details."
+      message: "Please provide valid product details.",
     });
   }
+
+  // Salesmen cannot set initial stock quantity
+  const initialStock =
+    req.user.role === "admin"
+      ? stock_quantity === undefined
+        ? 0
+        : Number(stock_quantity)
+      : 0;
 
   try {
     const [result] = await pool.execute(
@@ -91,38 +108,41 @@ router.post("/", async (req, res) => {
         category_id ? Number(category_id) : null,
         purchase_price === undefined ? 0 : Number(purchase_price),
         Number(selling_price),
-        stock_quantity === undefined ? 0 : Number(stock_quantity),
-        reorder_level === undefined ? 5 : Number(reorder_level)
+        initialStock,
+        reorder_level === undefined ? 5 : Number(reorder_level),
       ]
     );
 
     res.status(201).json({
       success: true,
       message: "Product added successfully.",
-      productId: result.insertId
+      productId: result.insertId,
     });
   } catch (error) {
     if (error.code === "ER_DUP_ENTRY") {
       return res.status(409).json({
         success: false,
-        message: "This SKU already exists."
+        message: "This SKU already exists.",
       });
     }
 
     if (error.code === "ER_NO_REFERENCED_ROW_2") {
       return res.status(400).json({
         success: false,
-        message: "The selected category does not exist."
+        message: "The selected category does not exist.",
       });
     }
 
     console.error("Failed to add product:", error.message);
     res.status(500).json({
       success: false,
-      message: "Failed to add product."
+      message: "Failed to add product.",
     });
   }
 });
+
+// Only Admin can edit or delete products
+router.use(requireAdmin);
 
 // PATCH: Update product details
 router.patch("/:id", async (req, res) => {
@@ -132,7 +152,7 @@ router.patch("/:id", async (req, res) => {
   if (!/^[1-9]\d*$/.test(id)) {
     return res.status(400).json({
       success: false,
-      message: "Invalid product ID."
+      message: "Invalid product ID.",
     });
   }
 
@@ -147,7 +167,7 @@ router.patch("/:id", async (req, res) => {
     ) {
       return res.status(400).json({
         success: false,
-        message: "Please provide a valid selling price."
+        message: "Please provide a valid selling price.",
       });
     }
 
@@ -163,7 +183,7 @@ router.patch("/:id", async (req, res) => {
     ) {
       return res.status(400).json({
         success: false,
-        message: "Please provide a valid stock quantity."
+        message: "Please provide a valid stock quantity.",
       });
     }
 
@@ -174,7 +194,7 @@ router.patch("/:id", async (req, res) => {
   if (updates.length === 0) {
     return res.status(400).json({
       success: false,
-      message: "No valid fields provided for update."
+      message: "No valid fields provided for update.",
     });
   }
 
@@ -195,20 +215,20 @@ router.patch("/:id", async (req, res) => {
       if (rows.length === 0) {
         return res.status(404).json({
           success: false,
-          message: "Product not found."
+          message: "Product not found.",
         });
       }
     }
 
     res.json({
       success: true,
-      message: "Product updated successfully."
+      message: "Product updated successfully.",
     });
   } catch (error) {
     console.error("Failed to update product:", error.message);
     res.status(500).json({
       success: false,
-      message: "Failed to update product."
+      message: "Failed to update product.",
     });
   }
 });
@@ -220,7 +240,7 @@ router.delete("/:id", async (req, res) => {
   if (!/^[1-9]\d*$/.test(id)) {
     return res.status(400).json({
       success: false,
-      message: "Invalid product ID."
+      message: "Invalid product ID.",
     });
   }
 
@@ -233,19 +253,19 @@ router.delete("/:id", async (req, res) => {
     if (result.affectedRows === 0) {
       return res.status(404).json({
         success: false,
-        message: "Product not found."
+        message: "Product not found.",
       });
     }
 
     res.json({
       success: true,
-      message: "Product deleted successfully."
+      message: "Product deleted successfully.",
     });
   } catch (error) {
     console.error("Failed to delete product:", error.message);
     res.status(500).json({
       success: false,
-      message: "Failed to delete product."
+      message: "Failed to delete product.",
     });
   }
 });

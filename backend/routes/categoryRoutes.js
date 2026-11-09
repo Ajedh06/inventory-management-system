@@ -2,8 +2,15 @@
 const express = require("express");
 const router = express.Router();
 const pool = require("../config/db");
+const {
+  authenticateToken,
+  requireAdmin,
+} = require("../middleware/authMiddleware");
 
-// GET: Retrieve all categories
+// All category routes require login
+router.use(authenticateToken);
+
+// GET: Retrieve all categories (Admin and Salesman)
 router.get("/", async (req, res) => {
   try {
     const [categories] = await pool.query(
@@ -13,16 +20,19 @@ router.get("/", async (req, res) => {
     res.json({
       success: true,
       count: categories.length,
-      data: categories
+      data: categories,
     });
   } catch (error) {
     console.error("Failed to fetch categories:", error.message);
     res.status(500).json({
       success: false,
-      message: "Failed to retrieve categories."
+      message: "Failed to retrieve categories.",
     });
   }
 });
+
+// Only Admin can create, update or delete categories
+router.use(requireAdmin);
 
 // POST: Create a category
 router.post("/", async (req, res) => {
@@ -31,7 +41,7 @@ router.post("/", async (req, res) => {
   if (typeof name !== "string" || !name.trim()) {
     return res.status(400).json({
       success: false,
-      message: "Category name is required."
+      message: "Category name is required.",
     });
   }
 
@@ -44,20 +54,20 @@ router.post("/", async (req, res) => {
     res.status(201).json({
       success: true,
       message: "Category created successfully.",
-      categoryId: result.insertId
+      categoryId: result.insertId,
     });
   } catch (error) {
     if (error.code === "ER_DUP_ENTRY") {
       return res.status(409).json({
         success: false,
-        message: "This category already exists."
+        message: "This category already exists.",
       });
     }
 
     console.error("Failed to create category:", error.message);
     res.status(500).json({
       success: false,
-      message: "Failed to create category."
+      message: "Failed to create category.",
     });
   }
 });
@@ -70,14 +80,14 @@ router.patch("/:id", async (req, res) => {
   if (!/^[1-9]\d*$/.test(id)) {
     return res.status(400).json({
       success: false,
-      message: "Invalid category ID."
+      message: "Invalid category ID.",
     });
   }
 
   if (typeof name !== "string" || !name.trim()) {
     return res.status(400).json({
       success: false,
-      message: "Please enter a valid category name."
+      message: "Please enter a valid category name.",
     });
   }
 
@@ -96,27 +106,27 @@ router.patch("/:id", async (req, res) => {
       if (rows.length === 0) {
         return res.status(404).json({
           success: false,
-          message: "Category not found."
+          message: "Category not found.",
         });
       }
     }
 
     res.json({
       success: true,
-      message: "Category updated successfully."
+      message: "Category updated successfully.",
     });
   } catch (error) {
     if (error.code === "ER_DUP_ENTRY") {
       return res.status(409).json({
         success: false,
-        message: "This category name already exists."
+        message: "This category name already exists.",
       });
     }
 
     console.error("Failed to update category:", error.message);
     res.status(500).json({
       success: false,
-      message: "Failed to update category."
+      message: "Failed to update category.",
     });
   }
 });
@@ -128,12 +138,11 @@ router.delete("/:id", async (req, res) => {
   if (!/^[1-9]\d*$/.test(id)) {
     return res.status(400).json({
       success: false,
-      message: "Invalid category ID."
+      message: "Invalid category ID.",
     });
   }
 
   try {
-    // Check whether products are using this category
     const [products] = await pool.execute(
       "SELECT id FROM products WHERE category_id = ? LIMIT 1",
       [Number(id)]
@@ -142,7 +151,8 @@ router.delete("/:id", async (req, res) => {
     if (products.length > 0) {
       return res.status(409).json({
         success: false,
-        message: "Cannot delete this category because products are assigned to it."
+        message:
+          "Cannot delete this category because products are assigned to it.",
       });
     }
 
@@ -154,19 +164,19 @@ router.delete("/:id", async (req, res) => {
     if (result.affectedRows === 0) {
       return res.status(404).json({
         success: false,
-        message: "Category not found."
+        message: "Category not found.",
       });
     }
 
     res.json({
       success: true,
-      message: "Category deleted successfully."
+      message: "Category deleted successfully.",
     });
   } catch (error) {
     console.error("Failed to delete category:", error.message);
     res.status(500).json({
       success: false,
-      message: "Failed to delete category."
+      message: "Failed to delete category.",
     });
   }
 });

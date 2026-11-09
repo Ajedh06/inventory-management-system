@@ -651,3 +651,701 @@ nav {
 .delete-button:hover {
   background: #fecaca;
 }
+
+
+/* ==============================
+   INVOICE PRINT STYLES
+   Add className="invoice-print-area" to the invoice container in App.jsx.
+   ============================== */
+
+.invoice-print-area {
+  background: #ffffff;
+  color: #20243a;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 28px;
+  margin-top: 24px;
+}
+
+.invoice-print-area h2,
+.invoice-print-area h3,
+.invoice-print-area p {
+  color: #20243a;
+}
+
+.invoice-print-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+  padding-bottom: 20px;
+  border-bottom: 2px solid #5c50e8;
+  margin-bottom: 20px;
+}
+
+.invoice-print-brand {
+  font-size: 24px;
+  font-weight: 800;
+  color: #5145d8;
+  margin: 0 0 6px;
+}
+
+.invoice-print-meta {
+  text-align: right;
+  font-size: 12px;
+  color: #62677c;
+  line-height: 1.7;
+}
+
+.invoice-print-customer {
+  margin: 18px 0;
+  padding: 14px 16px;
+  background: #f8f8fc;
+  border-radius: 8px;
+  line-height: 1.7;
+  font-size: 13px;
+}
+
+.invoice-print-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 20px 0;
+  font-size: 12px;
+}
+
+.invoice-print-table th {
+  background: #f3f2ff;
+  color: #39345f;
+  text-align: left;
+  padding: 12px 10px;
+}
+
+.invoice-print-table td {
+  padding: 12px 10px;
+  border-bottom: 1px solid #e9eaf1;
+  color: #44495d;
+}
+
+.invoice-print-totals {
+  width: min(100%, 320px);
+  margin: 20px 0 0 auto;
+  line-height: 2;
+  font-size: 13px;
+}
+
+.invoice-print-grand-total {
+  border-top: 2px solid #5c50e8;
+  margin-top: 8px;
+  padding-top: 10px;
+  font-size: 18px;
+  font-weight: 800;
+  color: #292d43;
+}
+
+.invoice-print-thanks {
+  margin-top: 34px;
+  padding-top: 14px;
+  border-top: 1px solid #e9eaf1;
+  text-align: center;
+  color: #777d91;
+  font-size: 12px;
+}
+
+/* Only the dedicated invoice is printed; the app remains unchanged on screen. */
+@media print {
+  @page {
+    size: A4;
+    margin: 16mm;
+  }
+
+  html,
+  body {
+    min-width: 0 !important;
+    background: #ffffff !important;
+    color: #20243a !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .invoice-print-area,
+  .invoice-print-area * {
+    visibility: visible !important;
+  }
+
+  .invoice-print-area {
+    display: block !important;
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+  }
+
+  .invoice-print-area button,
+  .no-print {
+    display: none !important;
+  }
+
+  .invoice-print-table {
+    page-break-inside: avoid;
+  }
+
+  .invoice-print-table tr,
+  .invoice-print-customer,
+  .invoice-print-totals {
+    break-inside: avoid;
+  }
+}
+@media print {
+  html,
+  body,
+  #root {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+
+  body {
+    margin: 0 !important;
+  }
+
+  .invoice-print-area {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    margin: 0 !important;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+  }
+}
+
+/* ===== InvenTrack Global Text Visibility Fix ===== */
+
+:root {
+  color: #172033;
+}
+
+/* Main page text */
+body,
+#root,
+main {
+  color: #172033;
+}
+
+/* Headings across all pages */
+h1, h2, h3, h4, h5, h6 {
+  color: #172033 !important;
+  opacity: 1 !important;
+}
+
+/* Paragraphs and descriptions */
+p {
+  color: #526079;
+}
+
+/* Form labels */
+label {
+  color: #334155;
+}
+
+/* Input fields */
+input,
+select,
+textarea {
+  color: #172033;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #64748b;
+  opacity: 1;
+}
+
+/* Tables */
+table,
+thead,
+tbody,
+tr,
+th,
+td {
+  color: #243047;
+}
+
+th {
+  color: #475569;
+}
+
+/* Sidebar */
+aside,
+nav {
+  color: #334155;
+}
+
+/* Make muted labels readable */
+small,
+.text-muted,
+.muted {
+  color: #64748b;
+}
+
+/* Preserve white text on dark buttons */
+button {
+  opacity: 1;
+}
+
+
+/* ===== InvenTrack Login Screen ===== */
+.login-screen {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(circle at top left, rgba(92, 80, 232, 0.12), transparent 34%),
+    #f6f7fb;
+}
+
+.login-card {
+  width: min(100%, 430px);
+  padding: 36px;
+  background: #ffffff;
+  border: 1px solid #e6e8f0;
+  border-radius: 18px;
+  box-shadow: 0 20px 60px rgba(31, 35, 65, 0.10);
+}
+
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-bottom: 34px;
+}
+
+.login-brand h1,
+.login-card h1 {
+  margin: 0;
+  color: #172033;
+  font-size: 21px;
+}
+
+.login-brand p {
+  margin: 4px 0 0;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.login-heading {
+  margin-bottom: 25px;
+}
+
+.login-heading h2 {
+  margin: 0 0 7px;
+  color: #172033;
+  font-size: 23px;
+}
+
+.login-heading p,
+.login-footer {
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.login-label {
+  display: block;
+  margin: 17px 0 7px;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.login-input {
+  width: 100%;
+  min-height: 46px;
+  padding: 12px 13px;
+  border: 1px solid #d7dce7;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #172033;
+  font: inherit;
+  font-size: 14px;
+}
+
+.login-input::placeholder {
+  color: #94a3b8;
+}
+
+.login-input:focus {
+  outline: 3px solid rgba(92, 80, 232, 0.15);
+  border-color: #5c50e8;
+}
+
+.login-password-wrap {
+  position: relative;
+}
+
+.login-password-wrap .login-input {
+  padding-right: 65px;
+}
+
+.show-password-button {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  transform: translateY(-50%);
+  padding: 5px 7px;
+  border: 0;
+  background: transparent;
+  color: #5c50e8;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.login-submit {
+  width: 100%;
+  min-height: 47px;
+  margin-top: 24px;
+  border: 0;
+  border-radius: 9px;
+  background: #5c50e8;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.login-submit:hover {
+  background: #493dcf;
+}
+
+.login-submit:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.login-error {
+  margin: 13px 0 0;
+  color: #b91c1c;
+  font-size: 13px;
+}
+
+.login-footer {
+  margin-top: 20px;
+  text-align: center;
+  font-size: 11px;
+}
+
+.login-loading {
+  text-align: center;
+}
+
+.login-loading .brand-icon {
+  margin: 0 auto 15px;
+}
+
+.login-loading p {
+  color: #64748b;
+}
+
+.profile-session {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.logout-button {
+  margin-left: 8px;
+  padding: 7px 10px;
+  border: 1px solid #dedcfb;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #5145d8;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.logout-button:hover {
+  background: #f1f0ff;
+}
+
+@media (max-width: 520px) {
+  .login-card {
+    padding: 26px 22px;
+  }
+
+  .profile-session {
+    display: none;
+  }
+}
+
+
+/* ===== Form layout and button alignment improvements ===== */
+
+/* Keep add/edit forms within their panel width. */
+.add-product-form {
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.add-product-form .form-grid {
+  width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  justify-items: stretch;
+}
+
+.add-product-form .form-grid label {
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+}
+
+.add-product-form .form-grid input,
+.add-product-form .form-grid select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+}
+
+/* Align form action buttons consistently to the left, below the fields. */
+.add-product-form > .add-product-button,
+.add-product-form > button[type="submit"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin: 16px 10px 0 0;
+  vertical-align: middle;
+}
+
+.add-product-form > button[type="button"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  margin: 16px 0 0 0 !important;
+  padding: 10px 14px;
+  border: 1px solid #dfe1eb;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #526079;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* A single-field category form should use the available width cleanly. */
+.add-product-form:has(.form-grid label:only-child) .form-grid {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 520px;
+}
+
+/* Keep user management action buttons tidy inside the table. */
+.products-table td button {
+  margin: 3px 5px 3px 0;
+  white-space: nowrap;
+}
+
+.products-table td .edit-button {
+  padding: 8px 11px;
+  border: 0;
+  border-radius: 6px;
+  background: #eeeaff;
+  color: #5145d8;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.products-table td .edit-button:hover {
+  background: #ded9ff;
+}
+
+.products-table td .delete-button {
+  margin-left: 0;
+  padding: 8px 11px;
+  font-size: 11px;
+}
+
+@media (max-width: 700px) {
+  .add-product-form .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .add-product-form {
+    padding: 18px;
+  }
+}
+
+
+/* ===== Products table layout improvement ===== */
+.products-panel {
+  min-width: 0;
+}
+
+.table-wrapper {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.products-table {
+  width: 100%;
+  min-width: 760px;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.products-table th,
+.products-table td {
+  padding: 13px 9px;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.products-table th:nth-child(1),
+.products-table td:nth-child(1) { width: 16%; }
+
+.products-table th:nth-child(2),
+.products-table td:nth-child(2) { width: 8%; }
+
+.products-table th:nth-child(3),
+.products-table td:nth-child(3) { width: 14%; }
+
+.products-table th:nth-child(4),
+.products-table td:nth-child(4) { width: 12%; }
+
+.products-table th:nth-child(5),
+.products-table td:nth-child(5) { width: 13%; }
+
+.products-table th:nth-child(6),
+.products-table td:nth-child(6) { width: 12%; }
+
+.products-table th:nth-child(7),
+.products-table td:nth-child(7) { width: 11%; }
+
+.products-table th:nth-child(8),
+.products-table td:nth-child(8) { width: 14%; }
+
+.products-table th {
+  white-space: normal;
+  line-height: 1.4;
+  font-size: 11px;
+}
+
+.products-table td {
+  white-space: normal;
+  line-height: 1.5;
+  font-size: 11px;
+}
+
+.products-table .product-name {
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.products-table td button {
+  margin: 2px 3px 2px 0;
+  padding: 7px 9px;
+  font-size: 10px;
+}
+
+@media (max-width: 900px) {
+  .products-panel { padding: 18px; }
+  .products-table { min-width: 760px; }
+}
+
+@media (max-width: 600px) {
+  .products-panel { padding: 14px; }
+  .products-header { align-items: flex-start; }
+}
+
+
+/* ===== Final compact desktop Products table fix ===== */
+@media (min-width: 901px) {
+  .products-panel {
+    padding: 20px;
+  }
+
+  .table-wrapper {
+    overflow-x: visible;
+  }
+
+  .products-table {
+    width: 100%;
+    min-width: 0;
+    table-layout: auto;
+    font-size: 10px;
+  }
+
+  .products-table th,
+  .products-table td {
+    padding: 10px 5px;
+    white-space: normal;
+    overflow-wrap: break-word;
+    font-size: 10px;
+  }
+
+  .products-table th:first-child,
+  .products-table td:first-child {
+    min-width: 82px;
+    padding-left: 8px;
+  }
+
+  .products-table th:last-child,
+  .products-table td:last-child {
+    min-width: 92px;
+  }
+
+  .products-table td button {
+    padding: 6px 8px;
+    margin: 2px 2px 2px 0;
+    font-size: 10px;
+  }
+
+  .products-table td .delete-button {
+    margin-left: 2px;
+  }
+}
+
+@media (max-width: 900px) {
+  .products-table {
+    min-width: 760px;
+    table-layout: auto;
+  }
+}
+
+
+/* ===== Keep Edit and Delete buttons horizontally aligned ===== */
+.products-table td:last-child {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  white-space: nowrap;
+  min-width: 112px;
+}
+
+.products-table td:last-child button,
+.products-table td:last-child .edit-button,
+.products-table td:last-child .delete-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  margin: 0 !important;
+  min-height: 30px;
+  padding: 7px 9px;
+  white-space: nowrap;
+}

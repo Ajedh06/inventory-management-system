@@ -4,6 +4,14 @@ import "./App.css";
 
 function App() {
   const [activePage, setActivePage] = useState("Dashboard");
+  const [authToken, setAuthToken] = useState(() => sessionStorage.getItem("invenTrackToken") || "");
+  const [currentUser, setCurrentUser] = useState(null);
+  const [authChecking, setAuthChecking] = useState(true);
+  const [loginUsername, setLoginUsername] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
+  const [loginLoading, setLoginLoading] = useState(false);
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [categories, setCategories] = useState([]);
@@ -38,7 +46,22 @@ const [billingSaving, setBillingSaving] = useState(false);
 const [billingMessage, setBillingMessage] = useState("");
 const [lastInvoice, setLastInvoice] = useState(null);
 const [salesHistory, setSalesHistory] = useState([]);
+const [salesReportItems, setSalesReportItems] = useState([]);
 const [salesLoading, setSalesLoading] = useState(false);
+
+const [users, setUsers] = useState([]);
+const [usersLoading, setUsersLoading] = useState(false);
+const [usersMessage, setUsersMessage] = useState("");
+const [userSaving, setUserSaving] = useState(false);
+const [showUserForm, setShowUserForm] = useState(false);
+const [editingUser, setEditingUser] = useState(null);
+const [userForm, setUserForm] = useState({
+  full_name: "",
+  username: "",
+  password: "",
+  role: "salesman",
+});
+
 
 const [form, setForm] = useState({
   name: "",
@@ -50,10 +73,104 @@ const [form, setForm] = useState({
   reorder_level: "5",
 });
 
+  // Attach the current login token to every protected API request.
+  async function apiFetch(url, options = {}) {
+    const headers = { ...(options.headers || {}) };
+    if (authToken) {
+      headers.Authorization = `Bearer ${authToken}`;
+    }
+    return fetch(url, { ...options, headers });
+  }
+
+  // Restore and validate the login session when the app opens.
   useEffect(() => {
+    async function verifySession() {
+      const savedToken = sessionStorage.getItem("invenTrackToken");
+
+      if (!savedToken) {
+        setAuthToken("");
+        setCurrentUser(null);
+        setAuthChecking(false);
+        return;
+      }
+
+      try {
+        const response = await fetch("http://localhost:5000/api/auth/me", {
+          headers: {
+            Authorization: `Bearer ${savedToken}`,
+          },
+        });
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+          throw new Error(result.message || "Your session has expired.");
+        }
+
+        setAuthToken(savedToken);
+        setCurrentUser(result.user);
+      } catch (error) {
+        sessionStorage.removeItem("invenTrackToken");
+        setAuthToken("");
+        setCurrentUser(null);
+      } finally {
+        setAuthChecking(false);
+      }
+    }
+
+    verifySession();
+  }, []);
+
+  async function handleLogin(event) {
+    event.preventDefault();
+    setLoginLoading(true);
+    setLoginError("");
+
+    try {
+      const response = await fetch("http://localhost:5000/api/auth/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          username: loginUsername.trim().toLowerCase(),
+          password: loginPassword,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Login failed. Please try again.");
+      }
+
+      sessionStorage.setItem("invenTrackToken", result.token);
+      setAuthToken(result.token);
+      setCurrentUser(result.user);
+      setLoginPassword("");
+      setLoginUsername("");
+      setActivePage("Dashboard");
+    } catch (error) {
+      setLoginError(error.message || "Could not connect to the server.");
+    } finally {
+      setLoginLoading(false);
+    }
+  }
+
+  function handleLogout() {
+    sessionStorage.removeItem("invenTrackToken");
+    setAuthToken("");
+    setCurrentUser(null);
+    setLoginPassword("");
+    setLoginError("");
+    setActivePage("Dashboard");
+  }
+
+  useEffect(() => {
+    if (!authToken) return;
+
     async function fetchProducts() {
       try {
-        const response = await fetch(
+        const response = await apiFetch(
           "http://localhost:5000/api/products"
         );
 
@@ -71,7 +188,7 @@ const [form, setForm] = useState({
     }
 async function fetchCategories() {
   try {
-    const response = await fetch("http://localhost:5000/api/categories");
+    const response = await apiFetch("http://localhost:5000/api/categories");
 
     if (!response.ok) {
       throw new Error("Could not load categories");
@@ -87,14 +204,14 @@ async function fetchCategories() {
 }
     fetchProducts();
     fetchCategories();
-  }, []);
+  }, [authToken]);
 async function handleAddProduct(event) {
   event.preventDefault();
   setSaving(true);
   setFormMessage("");
 
   try {
-    const response = await fetch(
+    const response = await apiFetch(
       "http://localhost:5000/api/products",
       {
         method: "POST",
@@ -132,7 +249,7 @@ async function handleAddProduct(event) {
     });
     setShowAddForm(false);
 
-    const productsResponse = await fetch(
+    const productsResponse = await apiFetch(
       "http://localhost:5000/api/products"
     );
     const productsResult = await productsResponse.json();
@@ -149,7 +266,7 @@ async function handleAddProduct(event) {
     setSaving(true);
     setFormMessage("");
     try {
-      const response = await fetch(`http://localhost:5000/api/products/${editingProduct.id}`, {
+      const response = await apiFetch(`http://localhost:5000/api/products/${editingProduct.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -160,7 +277,7 @@ async function handleAddProduct(event) {
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || "Failed to update product");
 
-      const productsResponse = await fetch("http://localhost:5000/api/products");
+      const productsResponse = await apiFetch("http://localhost:5000/api/products");
       const productsResult = await productsResponse.json();
       if (!productsResponse.ok) throw new Error("Product updated, but the table could not refresh.");
 
@@ -175,7 +292,7 @@ async function handleAddProduct(event) {
   }
 
   async function refreshCategories() {
-    const response = await fetch("http://localhost:5000/api/categories");
+    const response = await apiFetch("http://localhost:5000/api/categories");
     const result = await response.json();
     if (!response.ok) throw new Error(result.message || "Could not load categories.");
     setCategories(result.data || []);
@@ -187,7 +304,7 @@ async function handleAddProduct(event) {
     setCategorySaving(true);
     setCategoryMessage("");
     try {
-      const response = await fetch("http://localhost:5000/api/categories", {
+      const response = await apiFetch("http://localhost:5000/api/categories", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: newCategoryName.trim() })
@@ -210,7 +327,7 @@ async function handleAddProduct(event) {
     setCategorySaving(true);
     setCategoryMessage("");
     try {
-      const response = await fetch(`http://localhost:5000/api/categories/${editingCategory.id}`, {
+      const response = await apiFetch(`http://localhost:5000/api/categories/${editingCategory.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: editingCategory.name.trim() })
@@ -232,7 +349,7 @@ async function handleAddProduct(event) {
     if (!confirmed) return;
     setCategoryMessage("");
     try {
-      const response = await fetch(`http://localhost:5000/api/categories/${category.id}`, {
+      const response = await apiFetch(`http://localhost:5000/api/categories/${category.id}`, {
         method: "DELETE"
       });
       const result = await response.json();
@@ -245,7 +362,7 @@ async function handleAddProduct(event) {
   }
 
   async function refreshProducts() {
-    const response = await fetch("http://localhost:5000/api/products");
+    const response = await apiFetch("http://localhost:5000/api/products");
     const result = await response.json();
     if (!response.ok) throw new Error(result.message || "Could not load products.");
     setProducts(result.data || []);
@@ -254,7 +371,7 @@ async function handleAddProduct(event) {
   async function refreshStockMovements() {
     setStockLoading(true);
     try {
-      const response = await fetch("http://localhost:5000/api/stock/movements");
+      const response = await apiFetch("http://localhost:5000/api/stock/movements");
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || "Could not load stock history.");
       setStockMovements(result.data || []);
@@ -270,7 +387,7 @@ async function handleAddProduct(event) {
     setStockSaving(true);
     setStockMessage("");
     try {
-      const response = await fetch("http://localhost:5000/api/stock/movement", {
+      const response = await apiFetch("http://localhost:5000/api/stock/movement", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -374,12 +491,27 @@ async function handleAddProduct(event) {
   async function refreshSalesHistory() {
     setSalesLoading(true);
     try {
-      const response = await fetch("http://localhost:5000/api/sales");
+      const response = await apiFetch("http://localhost:5000/api/sales");
       const result = await response.json();
       if (!response.ok) {
         throw new Error(result.message || "Could not load sales history.");
       }
-      setSalesHistory(result.data || []);
+      const invoices = result.data || [];
+      setSalesHistory(invoices);
+      const detailResults = await Promise.all(
+        invoices.map(async (sale) => {
+          try {
+            const detailResponse = await apiFetch(`http://localhost:5000/api/sales/${sale.id}`);
+            const detailResult = await detailResponse.json();
+            return detailResponse.ok && detailResult.success
+              ? (detailResult.data.items || [])
+              : [];
+          } catch {
+            return [];
+          }
+        })
+      );
+      setSalesReportItems(detailResults.flat());
     } catch (err) {
       setBillingMessage(err.message || "Could not load sales history.");
     } finally {
@@ -398,7 +530,7 @@ async function handleAddProduct(event) {
     setBillingMessage("");
 
     try {
-      const response = await fetch("http://localhost:5000/api/sales", {
+      const response = await apiFetch("http://localhost:5000/api/sales", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -417,7 +549,41 @@ async function handleAddProduct(event) {
         throw new Error(result.message || "Could not create invoice.");
       }
 
-      setLastInvoice(result);
+      // Keep a snapshot of the cart before clearing it.
+      const invoiceItemsFallback = cart.map((item) => ({
+        product_name: item.name,
+        sku: item.sku,
+        quantity: item.quantity,
+        unit_price: Number(item.unit_price),
+        line_total: Number(item.unit_price) * Number(item.quantity),
+      }));
+
+      // Fetch the saved invoice with its database-stored line items.
+      let savedInvoice = null;
+      try {
+        const invoiceResponse = await apiFetch(
+          `http://localhost:5000/api/sales/${result.saleId}`
+        );
+        const invoiceResult = await invoiceResponse.json();
+        if (invoiceResponse.ok && invoiceResult.success) {
+          savedInvoice = invoiceResult.data;
+        }
+      } catch (invoiceFetchError) {
+        console.error("Could not load invoice details:", invoiceFetchError);
+      }
+
+      setLastInvoice(savedInvoice || {
+        invoice_number: result.invoiceNumber,
+        customer_name: customerName.trim(),
+        customer_phone: customerPhone.trim(),
+        gst_rate: result.gstRate,
+        subtotal: result.subtotal,
+        gst_amount: result.gstAmount,
+        grand_total: result.grandTotal,
+        created_at: new Date().toISOString(),
+        items: invoiceItemsFallback,
+      });
+
       setBillingMessage(`Invoice ${result.invoiceNumber} created successfully.`);
       setCart([]);
       setCustomerName("");
@@ -438,10 +604,145 @@ async function handleAddProduct(event) {
     }
   }, [activePage]);
 
+
+  async function refreshUsers() {
+    if (!authToken) return;
+    setUsersLoading(true);
+    setUsersMessage("");
+    try {
+      const response = await apiFetch("http://localhost:5000/api/users", {
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Could not load users.");
+      }
+      setUsers(result.data || []);
+    } catch (err) {
+      setUsersMessage(err.message || "Could not load users.");
+    } finally {
+      setUsersLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (activePage === "Users" && currentUser?.role === "admin") {
+      refreshUsers();
+    }
+  }, [activePage, authToken, currentUser?.role]);
+
+  function startEditUser(user) {
+    setEditingUser({
+      id: user.id,
+      full_name: user.full_name || "",
+      username: user.username || "",
+      role: user.role || "salesman",
+      password: "",
+    });
+    setShowUserForm(false);
+    setUsersMessage("");
+  }
+
+  async function handleSaveUser(event) {
+    event.preventDefault();
+    setUserSaving(true);
+    setUsersMessage("");
+
+    const editing = Boolean(editingUser);
+    const formData = editing ? editingUser : userForm;
+    const payload = {
+      full_name: formData.full_name.trim(),
+      username: formData.username.trim().toLowerCase(),
+      role: formData.role,
+    };
+    if (formData.password) payload.password = formData.password;
+
+    try {
+      const response = await apiFetch(
+        editing
+          ? `http://localhost:5000/api/users/${editingUser.id}`
+          : "http://localhost:5000/api/users",
+        {
+          method: editing ? "PATCH" : "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${authToken}`,
+          },
+          body: JSON.stringify(payload),
+        }
+      );
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Could not save user.");
+      }
+
+      setUsersMessage(editing ? "User updated successfully." : "User created successfully.");
+      setEditingUser(null);
+      setShowUserForm(false);
+      setUserForm({ full_name: "", username: "", password: "", role: "salesman" });
+      await refreshUsers();
+    } catch (err) {
+      setUsersMessage(err.message || "Could not save user.");
+    } finally {
+      setUserSaving(false);
+    }
+  }
+
+  async function handleUserStatus(user) {
+    const nextActive = Number(user.is_active) !== 1;
+    const action = nextActive ? "activate" : "deactivate";
+    if (!window.confirm(`Are you sure you want to ${action} ${user.full_name}?`)) return;
+
+    setUsersMessage("");
+    try {
+      const response = await apiFetch(`http://localhost:5000/api/users/${user.id}/status`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({ is_active: nextActive }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || `Could not ${action} user.`);
+      }
+      setUsersMessage(`User ${action}d successfully.`);
+      await refreshUsers();
+    } catch (err) {
+      setUsersMessage(err.message || `Could not ${action} user.`);
+    }
+  }
+
+  async function handleDeleteUser(user) {
+    if (Number(user.id) === Number(currentUser?.id)) {
+      setUsersMessage("You cannot deactivate your own account.");
+      return;
+    }
+    if (!window.confirm(`Deactivate ${user.full_name}? They will no longer be able to log in.`)) return;
+
+    setUsersMessage("");
+    try {
+      const response = await apiFetch(`http://localhost:5000/api/users/${user.id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Could not deactivate user.");
+      }
+      setUsersMessage("User deactivated successfully.");
+      await refreshUsers();
+    } catch (err) {
+      setUsersMessage(err.message || "Could not deactivate user.");
+    }
+  }
+
   // Dashboard statistics calculated from the products and categories loaded from MySQL.
-  const lowStockCount = products.filter((product) =>
-    Number(product.stock_quantity) <= Number(product.reorder_level)
-  ).length;
+  const lowStockProducts = products
+    .filter((product) => Number(product.stock_quantity) <= Number(product.reorder_level))
+    .sort((a, b) => Number(a.stock_quantity) - Number(b.stock_quantity));
+  const lowStockCount = lowStockProducts.length;
 
   const inventoryValue = products.reduce((total, product) =>
     total + Number(product.purchase_price || 0) * Number(product.stock_quantity || 0), 0
@@ -453,7 +754,53 @@ async function handleAddProduct(event) {
       maximumFractionDigits: 2
     })}`;
 
-  const menuItems = [
+  const validSales = salesHistory.filter((sale) => !Number.isNaN(new Date(sale.created_at).getTime()));
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+  const weekStart = new Date();
+  weekStart.setDate(weekStart.getDate() - 6);
+  weekStart.setHours(0, 0, 0, 0);
+  const monthStart = new Date();
+  monthStart.setDate(1);
+  monthStart.setHours(0, 0, 0, 0);
+
+  const salesToday = validSales.filter((sale) => new Date(sale.created_at) >= todayStart);
+  const salesThisWeek = validSales.filter((sale) => new Date(sale.created_at) >= weekStart);
+  const salesThisMonth = validSales.filter((sale) => new Date(sale.created_at) >= monthStart);
+  const sumGrandTotal = (rows) => rows.reduce((total, sale) => total + Number(sale.grand_total || 0), 0);
+
+  const dailySales = Array.from({ length: 7 }, (_, index) => {
+    const day = new Date();
+    day.setHours(0, 0, 0, 0);
+    day.setDate(day.getDate() - (6 - index));
+    const nextDay = new Date(day);
+    nextDay.setDate(nextDay.getDate() + 1);
+    const total = validSales
+      .filter((sale) => {
+        const date = new Date(sale.created_at);
+        return date >= day && date < nextDay;
+      })
+      .reduce((sum, sale) => sum + Number(sale.grand_total || 0), 0);
+    return { label: day.toLocaleDateString("en-IN", { weekday: "short" }), total };
+  });
+  const maxDailySales = Math.max(...dailySales.map((day) => day.total), 1);
+
+  const topProductsMap = salesReportItems.reduce((map, item) => {
+    const key = item.product_id || item.sku || item.product_name;
+    const current = map.get(key) || {
+      name: item.product_name || "Unknown product",
+      sku: item.sku || "—",
+      quantity: 0,
+      revenue: 0
+    };
+    current.quantity += Number(item.quantity || 0);
+    current.revenue += Number(item.line_total || 0);
+    map.set(key, current);
+    return map;
+  }, new Map());
+  const topProducts = [...topProductsMap.values()].sort((a, b) => b.quantity - a.quantity).slice(0, 5);
+
+  const allMenuItems = [
     { name: "Dashboard", icon: "▦" },
     { name: "Products", icon: "□" },
     { name: "Categories", icon: "▤" },
@@ -462,6 +809,87 @@ async function handleAddProduct(event) {
     { name: "Sales", icon: "↗" },
     { name: "Users", icon: "♙" },
   ];
+
+  const menuItems =
+    currentUser?.role === "admin"
+      ? allMenuItems
+      : allMenuItems.filter((item) =>
+          ["Dashboard", "Products", "Billing", "Sales"].includes(item.name)
+        );
+
+  if (authChecking) {
+    return (
+      <div className="login-screen">
+        <div className="login-card login-loading">
+          <div className="brand-icon">I</div>
+          <h1>InvenTrack</h1>
+          <p>Checking your session...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!authToken || !currentUser) {
+    return (
+      <div className="login-screen">
+        <form className="login-card" onSubmit={handleLogin}>
+          <div className="login-brand">
+            <div className="brand-icon">I</div>
+            <div>
+              <h1>InvenTrack</h1>
+              <p>Inventory Management</p>
+            </div>
+          </div>
+
+          <div className="login-heading">
+            <h2>Welcome back</h2>
+            <p>Sign in to continue to your workspace.</p>
+          </div>
+
+          <label className="login-label" htmlFor="login-username">Username</label>
+          <input
+            id="login-username"
+            className="login-input"
+            type="text"
+            autoComplete="username"
+            placeholder="Enter your username"
+            value={loginUsername}
+            onChange={(event) => setLoginUsername(event.target.value)}
+            required
+          />
+
+          <label className="login-label" htmlFor="login-password">Password</label>
+          <div className="login-password-wrap">
+            <input
+              id="login-password"
+              className="login-input"
+              type={showLoginPassword ? "text" : "password"}
+              autoComplete="current-password"
+              placeholder="Enter your password"
+              value={loginPassword}
+              onChange={(event) => setLoginPassword(event.target.value)}
+              required
+            />
+            <button
+              type="button"
+              className="show-password-button"
+              onClick={() => setShowLoginPassword((visible) => !visible)}
+            >
+              {showLoginPassword ? "Hide" : "Show"}
+            </button>
+          </div>
+
+          {loginError && <p className="login-error" role="alert">{loginError}</p>}
+
+          <button className="login-submit" type="submit" disabled={loginLoading}>
+            {loginLoading ? "Signing in..." : "Sign in"}
+          </button>
+
+          <p className="login-footer">Secure access to your inventory workspace</p>
+        </form>
+      </div>
+    );
+  }
 
   return (
     <div className="app">
@@ -494,8 +922,8 @@ async function handleAddProduct(event) {
         <div className="sidebar-bottom">
           <div className="avatar">A</div>
           <div>
-            <strong>Administrator</strong>
-            <p>System Admin</p>
+            <strong>{currentUser?.full_name || currentUser?.name || currentUser?.username || "User"}</strong>
+            <p>{currentUser?.role || "Staff"}</p>
           </div>
         </div>
       </aside>
@@ -509,19 +937,31 @@ async function handleAddProduct(event) {
             <h1>{activePage}</h1>
           </div>
 
-          <div className="profile">
+          <div className="profile profile-session">
             <span className="status-dot"></span>
-            Admin workspace
+            <span>{currentUser?.full_name || currentUser?.name || currentUser?.username || "User"} · {currentUser?.role || "staff"}</span>
+            <button type="button" className="logout-button" onClick={handleLogout}>
+              Log out
+            </button>
           </div>
         </header>
 
         <section className="content">
+          {currentUser?.role !== "admin" &&
+          ["Categories", "Stock Management", "Users"].includes(activePage) ? (
+            <div className="products-panel">
+              <p className="table-message error-message">
+                You do not have permission to access this section.
+              </p>
+            </div>
+          ) : (
+            <>
           {activePage === "Dashboard" && (
             <>
               <div className="welcome">
                 <div>
                   <p className="eyebrow">INVENTORY OVERVIEW</p>
-                  <h2>Welcome back, Administrator 👋</h2>
+                  <h2>Welcome back, {currentUser?.full_name || currentUser?.name || currentUser?.username || "User"} 👋</h2>
                   <p>
                     Manage your products, stock and business operations.
                   </p>
@@ -567,6 +1007,56 @@ async function handleAddProduct(event) {
                 </div>
               </div>
 
+              <div className="products-panel" style={{ marginBottom: "24px", padding: "22px" }}>
+                <div className="products-header" style={{ marginBottom: "16px" }}>
+                  <div>
+                    <h2>Low Stock Alerts</h2>
+                    <p>Products that have reached or fallen below their reorder level.</p>
+                  </div>
+                  <span className="product-count">{lowStockCount} {lowStockCount === 1 ? "item" : "items"}</span>
+                </div>
+                {loading ? (
+                  <p className="table-message">Checking stock levels...</p>
+                ) : lowStockProducts.length === 0 ? (
+                  <p className="table-message">All products have sufficient stock.</p>
+                ) : (
+                  <div style={{ overflowX: "auto" }}>
+                    <table className="products-table" style={{ width: "100%" }}>
+                      <thead>
+                        <tr>
+                          <th>Product</th>
+                          <th>Available Stock</th>
+                          <th>Reorder Level</th>
+                          <th>Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {lowStockProducts.map((product) => (
+                          <tr key={product.id}>
+                            <td>{product.name}</td>
+                            <td>{product.stock_quantity}</td>
+                            <td>{product.reorder_level}</td>
+                            <td>
+                              <span style={{
+                                display: "inline-block",
+                                padding: "5px 10px",
+                                borderRadius: "20px",
+                                background: "#fff1e6",
+                                color: "#b45309",
+                                fontSize: "12px",
+                                fontWeight: 600
+                              }}>
+                                Low stock
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
               <div className="section-heading">
                 <div>
                   <h2>Quick Actions</h2>
@@ -581,11 +1071,13 @@ async function handleAddProduct(event) {
                   <span>Add and update inventory items</span>
                 </button>
 
-                <button onClick={() => setActivePage("Categories")}>
-                  <span className="action-icon blue">▤</span>
-                  <strong>Manage Categories</strong>
-                  <span>Organize your product catalog</span>
-                </button>
+                {currentUser?.role === "admin" && (
+                  <button onClick={() => setActivePage("Categories")}>
+                    <span className="action-icon blue">▤</span>
+                    <strong>Manage Categories</strong>
+                    <span>Organize your product catalog</span>
+                  </button>
+                )}
 
                 <button onClick={() => setActivePage("Billing")}>
                   <span className="action-icon green">▧</span>
@@ -755,19 +1247,20 @@ async function handleAddProduct(event) {
         />
       </label>
 
-      <label>
-        Stock Quantity *
-        <input
-          required
-          type="number"
-          min="0"
-          step="1"
-          value={form.stock_quantity}
-          onChange={(e) =>
-            setForm({ ...form, stock_quantity: e.target.value })
-          }
-        />
-      </label>
+      {currentUser?.role === "admin" && (
+        <label>
+          Initial Stock Quantity
+          <input
+            type="number"
+            min="0"
+            step="1"
+            value={form.stock_quantity}
+            onChange={(e) =>
+              setForm({ ...form, stock_quantity: e.target.value })
+            }
+          />
+        </label>
+      )}
 
       <label>
         Reorder Level
@@ -821,7 +1314,9 @@ async function handleAddProduct(event) {
                         <th>SKU</th>
                         <th>Category</th>
                         <th>Selling Price</th>
-                        <th>Stock</th>
+                        <th>Available Stock</th>
+                        <th>Reorder Level</th>
+                        <th>Status</th>
                         <th>Actions</th>
                       </tr>
                     </thead>
@@ -847,7 +1342,21 @@ async function handleAddProduct(event) {
                               {product.stock_quantity}
                             </span>
                           </td>
+                          <td>{product.reorder_level ?? 0}</td>
                           <td>
+                            {Number(product.stock_quantity) <= Number(product.reorder_level ?? 0) ? (
+                              <span style={{ display: "inline-block", padding: "6px 10px", borderRadius: "20px", background: "#fff1e6", color: "#c45b00", fontSize: "12px", fontWeight: 600 }}>
+                                Low stock
+                              </span>
+                            ) : (
+                              <span style={{ display: "inline-block", padding: "6px 10px", borderRadius: "20px", background: "#e8f7ee", color: "#16834a", fontSize: "12px", fontWeight: 600 }}>
+                                In stock
+                              </span>
+                            )}
+                          </td>
+                          <td>
+  {currentUser?.role === "admin" && (
+    <>
   <button
     type="button"
     className="edit-button"
@@ -875,7 +1384,7 @@ async function handleAddProduct(event) {
       if (!confirmed) return;
 
       try {
-        const response = await fetch(
+        const response = await apiFetch(
           `http://localhost:5000/api/products/${product.id}`,
           { method: "DELETE" }
         );
@@ -902,6 +1411,8 @@ async function handleAddProduct(event) {
   >
     Delete
   </button>
+    </>
+  )}
 </td>
                         </tr>
                       ))}
@@ -1306,13 +1817,74 @@ async function handleAddProduct(event) {
               </form>
 
               {lastInvoice && (
-                <div className="add-product-form">
-                  <h3>Latest Invoice Created</h3>
-                  <p><strong>Invoice:</strong> {lastInvoice.invoiceNumber}</p>
-                  <p><strong>Subtotal:</strong> {formatCurrency(lastInvoice.subtotal)}</p>
-                  <p><strong>GST ({lastInvoice.gstRate}%):</strong> {formatCurrency(lastInvoice.gstAmount)}</p>
-                  <h3>Grand Total: {formatCurrency(lastInvoice.grandTotal)}</h3>
-                  <button type="button" onClick={() => window.print()}>
+                <div className="invoice-print-area">
+                  <div className="invoice-print-header">
+                    <div>
+                      <p className="invoice-print-brand">InvenTrack</p>
+                      <p>Inventory Management</p>
+                      <p>Customer Invoice</p>
+                    </div>
+                    <div className="invoice-print-meta">
+                      <strong>INVOICE</strong><br />
+                      No: {lastInvoice.invoice_number || lastInvoice.invoiceNumber}<br />
+                      Date: {lastInvoice.created_at
+                        ? new Date(lastInvoice.created_at).toLocaleString("en-IN")
+                        : new Date().toLocaleString("en-IN")}
+                    </div>
+                  </div>
+
+                  <div className="invoice-print-customer">
+                    <strong>Bill To</strong><br />
+                    Customer: {lastInvoice.customer_name || "Walk-in customer"}<br />
+                    Phone: {lastInvoice.customer_phone || "—"}
+                  </div>
+
+                  <h3>Purchased Items</h3>
+                  <div className="table-wrapper">
+                    <table className="invoice-print-table">
+                      <thead>
+                        <tr>
+                          <th>#</th>
+                          <th>Product</th>
+                          <th>SKU</th>
+                          <th>Unit Price</th>
+                          <th>Quantity</th>
+                          <th>Line Total</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(lastInvoice.items || []).map((item, index) => (
+                          <tr key={`${item.product_id || item.sku || index}-${index}`}>
+                            <td>{index + 1}</td>
+                            <td>{item.product_name || item.name}</td>
+                            <td>{item.sku || "—"}</td>
+                            <td>{formatCurrency(item.unit_price)}</td>
+                            <td>{item.quantity}</td>
+                            <td>{formatCurrency(item.line_total ?? Number(item.unit_price) * Number(item.quantity))}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <div className="invoice-print-totals">
+                    <div>Subtotal: <strong>{formatCurrency(lastInvoice.subtotal)}</strong></div>
+                    <div>GST ({Number(lastInvoice.gst_rate ?? lastInvoice.gstRate ?? 0)}%): <strong>{formatCurrency(lastInvoice.gst_amount ?? lastInvoice.gstAmount)}</strong></div>
+                    <div className="invoice-print-grand-total">
+                      Grand Total: {formatCurrency(lastInvoice.grand_total ?? lastInvoice.grandTotal)}
+                    </div>
+                  </div>
+
+                  <div className="invoice-print-thanks">
+                    Thank you for your purchase!
+                  </div>
+
+                  <button
+                    type="button"
+                    className="add-product-button no-print"
+                    onClick={() => window.print()}
+                    style={{ marginTop: "18px" }}
+                  >
                     Print Invoice
                   </button>
                 </div>
@@ -1364,42 +1936,292 @@ async function handleAddProduct(event) {
             <div className="products-panel">
               <div className="products-header">
                 <div>
-                  <h2>Sales History</h2>
-                  <p>Invoices and completed sales.</p>
+                  <h2>Sales Reports</h2>
+                  <p>Revenue, invoice activity and your best-selling products.</p>
                 </div>
-                <button type="button" onClick={refreshSalesHistory}>Refresh</button>
+                <button type="button" onClick={refreshSalesHistory} disabled={salesLoading}>
+                  {salesLoading ? "Refreshing..." : "Refresh Reports"}
+                </button>
               </div>
+
               {salesLoading ? (
-                <p className="table-message">Loading sales...</p>
-              ) : salesHistory.length === 0 ? (
-                <p className="table-message">No sales recorded yet.</p>
+                <p className="table-message">Loading sales reports...</p>
               ) : (
-                <div className="table-wrapper">
-                  <table className="products-table">
-                    <thead>
-                      <tr><th>Invoice</th><th>Customer</th><th>Date</th><th>Grand Total</th></tr>
-                    </thead>
-                    <tbody>
-                      {salesHistory.map((sale) => (
-                        <tr key={sale.id}>
-                          <td className="product-name">{sale.invoice_number}</td>
-                          <td>{sale.customer_name || "Walk-in customer"}</td>
-                          <td>{sale.created_at ? new Date(sale.created_at).toLocaleString("en-IN") : "—"}</td>
-                          <td>{formatCurrency(sale.grand_total)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <>
+                  <div className="stats">
+                    <div className="stat-card">
+                      <div className="stat-icon purple">₹</div>
+                      <p>Today's Sales</p>
+                      <h2>{formatCurrency(sumGrandTotal(salesToday))}</h2>
+                      <span>{salesToday.length} invoice(s) today</span>
+                    </div>
+                    <div className="stat-card">
+                      <div className="stat-icon blue">↗</div>
+                      <p>Last 7 Days</p>
+                      <h2>{formatCurrency(sumGrandTotal(salesThisWeek))}</h2>
+                      <span>{salesThisWeek.length} invoice(s)</span>
+                    </div>
+                    <div className="stat-card">
+                      <div className="stat-icon green">▦</div>
+                      <p>This Month</p>
+                      <h2>{formatCurrency(sumGrandTotal(salesThisMonth))}</h2>
+                      <span>{salesThisMonth.length} invoice(s)</span>
+                    </div>
+                    <div className="stat-card">
+                      <div className="stat-icon orange">▤</div>
+                      <p>Total Invoices</p>
+                      <h2>{salesHistory.length}</h2>
+                      <span>All saved invoices</span>
+                    </div>
+                  </div>
+
+                  <div className="add-product-form" style={{ marginTop: "24px" }}>
+                    <h3>Daily Sales — Last 7 Days</h3>
+                    {validSales.length === 0 ? (
+                      <p className="table-message">No sales data available yet.</p>
+                    ) : (
+                      <div style={{ display: "flex", alignItems: "end", gap: "14px", minHeight: "220px", padding: "18px 8px 4px" }}>
+                        {dailySales.map((day, index) => (
+                          <div key={`${day.label}-${index}`} style={{ flex: 1, minWidth: 0, textAlign: "center" }}>
+                            <strong style={{ display: "block", fontSize: "12px", marginBottom: "8px", overflowWrap: "anywhere" }}>
+                              {day.total > 0 ? formatCurrency(day.total) : "₹0"}
+                            </strong>
+                            <div style={{ height: "140px", display: "flex", alignItems: "end", background: "#f1f0ff", borderRadius: "8px 8px 0 0", overflow: "hidden" }}>
+                              <div
+                                title={`${day.label}: ${formatCurrency(day.total)}`}
+                                style={{ width: "100%", height: `${Math.max((day.total / maxDailySales) * 100, day.total > 0 ? 4 : 0)}%`, minHeight: day.total > 0 ? "5px" : 0, background: "#5c50e8", borderRadius: "8px 8px 0 0" }}
+                              />
+                            </div>
+                            <span style={{ display: "block", marginTop: "8px", fontSize: "13px" }}>{day.label}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="section-heading" style={{ marginTop: "28px" }}>
+                    <div>
+                      <h2>Top-Selling Products</h2>
+                      <p>Ranked by total quantity sold across saved invoices.</p>
+                    </div>
+                  </div>
+                  {topProducts.length === 0 ? (
+                    <p className="table-message">No product sales details available yet.</p>
+                  ) : (
+                    <div className="table-wrapper">
+                      <table className="products-table">
+                        <thead>
+                          <tr><th>Rank</th><th>Product</th><th>SKU</th><th>Quantity Sold</th><th>Revenue</th></tr>
+                        </thead>
+                        <tbody>
+                          {topProducts.map((product, index) => (
+                            <tr key={`${product.sku}-${product.name}`}>
+                              <td>#{index + 1}</td>
+                              <td className="product-name">{product.name}</td>
+                              <td>{product.sku}</td>
+                              <td>{product.quantity}</td>
+                              <td><strong>{formatCurrency(product.revenue)}</strong></td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  <div className="section-heading" style={{ marginTop: "28px" }}>
+                    <div>
+                      <h2>Recent Transactions</h2>
+                      <p>All invoices saved in your database.</p>
+                    </div>
+                  </div>
+                  {salesHistory.length === 0 ? (
+                    <p className="table-message">No sales recorded yet. Create an invoice in Billing first.</p>
+                  ) : (
+                    <div className="table-wrapper">
+                      <table className="products-table">
+                        <thead>
+                          <tr><th>Invoice</th><th>Customer</th><th>Date</th><th>Subtotal</th><th>GST</th><th>Grand Total</th></tr>
+                        </thead>
+                        <tbody>
+                          {salesHistory.map((sale) => (
+                            <tr key={sale.id}>
+                              <td className="product-name">{sale.invoice_number}</td>
+                              <td>{sale.customer_name || "Walk-in customer"}</td>
+                              <td>{sale.created_at ? new Date(sale.created_at).toLocaleString("en-IN") : "—"}</td>
+                              <td>{formatCurrency(sale.subtotal)}</td>
+                              <td>{formatCurrency(sale.gst_amount)}</td>
+                              <td><strong>{formatCurrency(sale.grand_total)}</strong></td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           )}
 
-          {activePage !== "Dashboard" && activePage !== "Products" && activePage !== "Categories" && activePage !== "Stock Management" && activePage !== "Billing" && activePage !== "Sales" && (
+          {activePage === "Users" && (
+            <div className="products-panel">
+              {currentUser?.role !== "admin" ? (
+                <p className="table-message error-message">Only administrators can manage users.</p>
+              ) : (
+                <>
+                  <div className="products-header">
+                    <div>
+                      <h2>All Users</h2>
+                      <p>Create and manage administrator and salesman accounts.</p>
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+                      <span className="product-count">{users.length} users</span>
+                      <button
+                        type="button"
+                        className="add-product-button"
+                        onClick={() => {
+                          setEditingUser(null);
+                          setUserForm({ full_name: "", username: "", password: "", role: "salesman" });
+                          setUsersMessage("");
+                          setShowUserForm((shown) => !shown);
+                        }}
+                      >
+                        {showUserForm ? "Cancel" : "+ Add User"}
+                      </button>
+                    </div>
+                  </div>
+
+                  {(showUserForm || editingUser) && (
+                    <form className="add-product-form" onSubmit={handleSaveUser}>
+                      <h3>{editingUser ? "Edit User" : "Create New User"}</h3>
+                      <div className="form-grid">
+                        <label>
+                          Full Name *
+                          <input
+                            type="text"
+                            required
+                            maxLength="100"
+                            value={editingUser ? editingUser.full_name : userForm.full_name}
+                            onChange={(event) => editingUser
+                              ? setEditingUser({ ...editingUser, full_name: event.target.value })
+                              : setUserForm({ ...userForm, full_name: event.target.value })}
+                          />
+                        </label>
+                        <label>
+                          Username *
+                          <input
+                            type="text"
+                            required
+                            maxLength="50"
+                            value={editingUser ? editingUser.username : userForm.username}
+                            onChange={(event) => editingUser
+                              ? setEditingUser({ ...editingUser, username: event.target.value })
+                              : setUserForm({ ...userForm, username: event.target.value })}
+                          />
+                        </label>
+                        <label>
+                          {editingUser ? "New Password (leave blank to keep current)" : "Password *"}
+                          <input
+                            type="password"
+                            required={!editingUser}
+                            minLength="8"
+                            autoComplete="new-password"
+                            value={editingUser ? editingUser.password : userForm.password}
+                            onChange={(event) => editingUser
+                              ? setEditingUser({ ...editingUser, password: event.target.value })
+                              : setUserForm({ ...userForm, password: event.target.value })}
+                          />
+                        </label>
+                        <label>
+                          Role *
+                          <select
+                            value={editingUser ? editingUser.role : userForm.role}
+                            onChange={(event) => editingUser
+                              ? setEditingUser({ ...editingUser, role: event.target.value })
+                              : setUserForm({ ...userForm, role: event.target.value })}
+                          >
+                            <option value="salesman">Salesman</option>
+                            <option value="admin">Admin</option>
+                          </select>
+                        </label>
+                      </div>
+                      <button className="add-product-button" type="submit" disabled={userSaving}>
+                        {userSaving ? "Saving..." : editingUser ? "Save Changes" : "Create User"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setEditingUser(null); setShowUserForm(false); }}
+                        style={{ marginLeft: "10px" }}
+                      >
+                        Cancel
+                      </button>
+                    </form>
+                  )}
+
+                  {usersMessage && <p className="form-message">{usersMessage}</p>}
+
+                  {usersLoading ? (
+                    <p className="table-message">Loading users...</p>
+                  ) : users.length === 0 ? (
+                    <p className="table-message">No users found.</p>
+                  ) : (
+                    <div className="table-wrapper">
+                      <table className="products-table">
+                        <thead>
+                          <tr>
+                            <th>ID</th><th>Full Name</th><th>Username</th><th>Role</th><th>Status</th><th>Created</th><th>Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {users.map((user) => (
+                            <tr key={user.id}>
+                              <td>{user.id}</td>
+                              <td className="product-name">{user.full_name}</td>
+                              <td>{user.username}</td>
+                              <td>{user.role === "admin" ? "Admin" : "Salesman"}</td>
+                              <td>
+                                <span className="stock-badge">
+                                  {Number(user.is_active) === 1 ? "Active" : "Inactive"}
+                                </span>
+                              </td>
+                              <td>{user.created_at ? new Date(user.created_at).toLocaleDateString("en-IN") : "—"}</td>
+                              <td>
+                                <button type="button" className="edit-button" onClick={() => startEditUser(user)}>
+                                  Edit
+                                </button>
+                                {Number(user.id) !== Number(currentUser?.id) && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      className="edit-button"
+                                      onClick={() => handleUserStatus(user)}
+                                    >
+                                      {Number(user.is_active) === 1 ? "Deactivate" : "Activate"}
+                                    </button>
+                                    <button type="button" className="delete-button" onClick={() => handleDeleteUser(user)}>
+                                      Delete
+                                    </button>
+                                  </>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                  <p className="table-message">Delete deactivates the account; it does not permanently erase the user record.</p>
+                </>
+              )}
+            </div>
+          )}
+
+          {activePage !== "Dashboard" && activePage !== "Products" && activePage !== "Categories" && activePage !== "Stock Management" && activePage !== "Billing" && activePage !== "Sales" && activePage !== "Users" && (
             <div className="products-panel">
               <h2>{activePage}</h2>
               <p>This section is not implemented yet. We'll build it in the upcoming steps.</p>
             </div>
+          )}
+            </>
           )}
         </section>
       </main>

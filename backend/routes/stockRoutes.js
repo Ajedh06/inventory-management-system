@@ -2,8 +2,15 @@
 const express = require("express");
 const router = express.Router();
 const pool = require("../config/db");
+const {
+  authenticateToken,
+  requireAdmin,
+} = require("../middleware/authMiddleware");
 
-// GET: View all stock movements
+// All stock routes require login and Admin access
+router.use(authenticateToken, requireAdmin);
+
+// GET: View all stock movements (Admin only)
 router.get("/movements", async (req, res) => {
   try {
     const [movements] = await pool.query(`
@@ -24,18 +31,18 @@ router.get("/movements", async (req, res) => {
     res.json({
       success: true,
       count: movements.length,
-      data: movements
+      data: movements,
     });
   } catch (error) {
     console.error("Failed to fetch stock movements:", error.message);
     res.status(500).json({
       success: false,
-      message: "Failed to retrieve stock history."
+      message: "Failed to retrieve stock history.",
     });
   }
 });
 
-// POST: Add stock IN or stock OUT
+// POST: Add stock IN or stock OUT (Admin only)
 router.post("/movement", async (req, res) => {
   const { product_id, movement_type, quantity, note } = req.body;
 
@@ -49,14 +56,14 @@ router.post("/movement", async (req, res) => {
   ) {
     return res.status(400).json({
       success: false,
-      message: "Please provide a valid product, movement type and quantity."
+      message: "Please provide a valid product, movement type and quantity.",
     });
   }
 
   if (note !== undefined && note !== null && typeof note !== "string") {
     return res.status(400).json({
       success: false,
-      message: "Note must be text."
+      message: "Note must be text.",
     });
   }
 
@@ -76,7 +83,7 @@ router.post("/movement", async (req, res) => {
       await connection.rollback();
       return res.status(404).json({
         success: false,
-        message: "Product not found."
+        message: "Product not found.",
       });
     }
 
@@ -92,7 +99,7 @@ router.post("/movement", async (req, res) => {
         await connection.rollback();
         return res.status(400).json({
           success: false,
-          message: `Insufficient stock. Available stock: ${currentStock}.`
+          message: `Insufficient stock. Available stock: ${currentStock}.`,
         });
       }
 
@@ -114,7 +121,7 @@ router.post("/movement", async (req, res) => {
         Number(product_id),
         movement_type,
         change,
-        note ? note.trim() : null
+        note ? note.trim() : null,
       ]
     );
 
@@ -122,24 +129,28 @@ router.post("/movement", async (req, res) => {
 
     res.status(201).json({
       success: true,
-      message: movement_type === "IN"
-        ? "Stock added successfully."
-        : "Stock removed successfully.",
+      message:
+        movement_type === "IN"
+          ? "Stock added successfully."
+          : "Stock removed successfully.",
       movementId: result.insertId,
       previousStock: currentStock,
-      newStock
+      newStock,
     });
-
   } catch (error) {
     if (connection) {
-      await connection.rollback();
+      try {
+        await connection.rollback();
+      } catch (rollbackError) {
+        console.error("Stock rollback failed:", rollbackError.message);
+      }
     }
 
     console.error("Stock movement error:", error.message);
 
     res.status(500).json({
       success: false,
-      message: "Failed to update stock."
+      message: "Failed to update stock.",
     });
   } finally {
     if (connection) {

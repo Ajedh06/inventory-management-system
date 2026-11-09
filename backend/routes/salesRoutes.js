@@ -3,6 +3,10 @@ const express = require("express");
 const router = express.Router();
 const pool = require("../config/db");
 const crypto = require("crypto");
+const {
+  authenticateToken,
+} = require("../middleware/authMiddleware");
+router.use(authenticateToken);
 
 // Helper: convert currency to integer paise
 const toPaise = (amount) => Math.round(Number(amount) * 100);
