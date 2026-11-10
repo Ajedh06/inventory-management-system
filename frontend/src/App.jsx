@@ -136,7 +136,7 @@ const [form, setForm] = useState({
       }
 
       try {
-        const response = await fetch("http://localhost:5000/api/auth/me", {
+        const response = await fetch("https://inventrack-backend-aofg.onrender.com/api/auth/me", {
           headers: {
             Authorization: `Bearer ${savedToken}`,
           },
@@ -167,7 +167,7 @@ const [form, setForm] = useState({
     setLoginError("");
 
     try {
-      const response = await fetch("http://localhost:5000/api/auth/login", {
+      const response = await fetch("https://inventrack-backend-aofg.onrender.com/api/auth/login", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -212,7 +212,7 @@ const [form, setForm] = useState({
     async function fetchProducts() {
       try {
         const response = await apiFetch(
-          "http://localhost:5000/api/products"
+          "https://inventrack-backend-aofg.onrender.com/api/products"
         );
 
         if (!response.ok) {
@@ -229,7 +229,7 @@ const [form, setForm] = useState({
     }
 async function fetchCategories() {
   try {
-    const response = await apiFetch("http://localhost:5000/api/categories");
+    const response = await apiFetch("https://inventrack-backend-aofg.onrender.com/api/categories");
 
     if (!response.ok) {
       throw new Error("Could not load categories");
@@ -253,7 +253,7 @@ async function handleAddProduct(event) {
 
   try {
     const response = await apiFetch(
-      "http://localhost:5000/api/products",
+      "https://inventrack-backend-aofg.onrender.com/api/products",
       {
         method: "POST",
         headers: {
@@ -291,7 +291,7 @@ async function handleAddProduct(event) {
     setShowAddForm(false);
 
     const productsResponse = await apiFetch(
-      "http://localhost:5000/api/products"
+      "https://inventrack-backend-aofg.onrender.com/api/products"
     );
     const productsResult = await productsResponse.json();
     setProducts(productsResult.data);
@@ -307,7 +307,7 @@ async function handleAddProduct(event) {
     setSaving(true);
     setFormMessage("");
     try {
-      const response = await apiFetch(`http://localhost:5000/api/products/${editingProduct.id}`, {
+      const response = await apiFetch(`https://inventrack-backend-aofg.onrender.com/api/products/${editingProduct.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -325,7 +325,7 @@ async function handleAddProduct(event) {
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || "Failed to update product");
 
-      const productsResponse = await apiFetch("http://localhost:5000/api/products");
+      const productsResponse = await apiFetch("https://inventrack-backend-aofg.onrender.com/api/products");
       const productsResult = await productsResponse.json();
       if (!productsResponse.ok) throw new Error("Product updated, but the table could not refresh.");
 
@@ -340,7 +340,7 @@ async function handleAddProduct(event) {
   }
 
   async function refreshCategories() {
-    const response = await apiFetch("http://localhost:5000/api/categories");
+    const response = await apiFetch("https://inventrack-backend-aofg.onrender.com/api/categories");
     const result = await response.json();
     if (!response.ok) throw new Error(result.message || "Could not load categories.");
     setCategories(result.data || []);
@@ -352,7 +352,7 @@ async function handleAddProduct(event) {
     setCategorySaving(true);
     setCategoryMessage("");
     try {
-      const response = await apiFetch("http://localhost:5000/api/categories", {
+      const response = await apiFetch("https://inventrack-backend-aofg.onrender.com/api/categories", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: newCategoryName.trim() })
@@ -375,7 +375,7 @@ async function handleAddProduct(event) {
     setCategorySaving(true);
     setCategoryMessage("");
     try {
-      const response = await apiFetch(`http://localhost:5000/api/categories/${editingCategory.id}`, {
+      const response = await apiFetch(`https://inventrack-backend-aofg.onrender.com/api/categories/${editingCategory.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: editingCategory.name.trim() })
@@ -397,7 +397,7 @@ async function handleAddProduct(event) {
     if (!confirmed) return;
     setCategoryMessage("");
     try {
-      const response = await apiFetch(`http://localhost:5000/api/categories/${category.id}`, {
+      const response = await apiFetch(`https://inventrack-backend-aofg.onrender.com/api/categories/${category.id}`, {
         method: "DELETE"
       });
       const result = await response.json();
@@ -410,7 +410,7 @@ async function handleAddProduct(event) {
   }
 
   async function refreshProducts() {
-    const response = await apiFetch("http://localhost:5000/api/products");
+    const response = await apiFetch("https://inventrack-backend-aofg.onrender.com/api/products");
     const result = await response.json();
     if (!response.ok) throw new Error(result.message || "Could not load products.");
     setProducts(result.data || []);
@@ -419,7 +419,7 @@ async function handleAddProduct(event) {
   async function refreshStockMovements() {
     setStockLoading(true);
     try {
-      const response = await apiFetch("http://localhost:5000/api/stock/movements");
+      const response = await apiFetch("https://inventrack-backend-aofg.onrender.com/api/stock/movements");
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || "Could not load stock history.");
       setStockMovements(result.data || []);
@@ -435,7 +435,7 @@ async function handleAddProduct(event) {
     setStockSaving(true);
     setStockMessage("");
     try {
-      const response = await apiFetch("http://localhost:5000/api/stock/movement", {
+      const response = await apiFetch("https://inventrack-backend-aofg.onrender.com/api/stock/movement", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -539,7 +539,7 @@ async function handleAddProduct(event) {
   async function refreshSalesHistory() {
     setSalesLoading(true);
     try {
-      const response = await apiFetch("http://localhost:5000/api/sales");
+      const response = await apiFetch("https://inventrack-backend-aofg.onrender.com/api/sales");
       const result = await response.json();
       if (!response.ok) {
         throw new Error(result.message || "Could not load sales history.");
@@ -549,7 +549,7 @@ async function handleAddProduct(event) {
       const detailResults = await Promise.all(
         invoices.map(async (sale) => {
           try {
-            const detailResponse = await apiFetch(`http://localhost:5000/api/sales/${sale.id}`);
+            const detailResponse = await apiFetch(`https://inventrack-backend-aofg.onrender.com/api/sales/${sale.id}`);
             const detailResult = await detailResponse.json();
             return detailResponse.ok && detailResult.success
               ? (detailResult.data.items || [])
@@ -578,7 +578,7 @@ async function handleAddProduct(event) {
     setBillingMessage("");
 
     try {
-      const response = await apiFetch("http://localhost:5000/api/sales", {
+      const response = await apiFetch("https://inventrack-backend-aofg.onrender.com/api/sales", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -610,7 +610,7 @@ async function handleAddProduct(event) {
       let savedInvoice = null;
       try {
         const invoiceResponse = await apiFetch(
-          `http://localhost:5000/api/sales/${result.saleId}`
+          `https://inventrack-backend-aofg.onrender.com/api/sales/${result.saleId}`
         );
         const invoiceResult = await invoiceResponse.json();
         if (invoiceResponse.ok && invoiceResult.success) {
@@ -658,7 +658,7 @@ async function handleAddProduct(event) {
     setUsersLoading(true);
     setUsersMessage("");
     try {
-      const response = await apiFetch("http://localhost:5000/api/users", {
+      const response = await apiFetch("https://inventrack-backend-aofg.onrender.com/api/users", {
         headers: { Authorization: `Bearer ${authToken}` },
       });
       const result = await response.json();
@@ -708,8 +708,8 @@ async function handleAddProduct(event) {
     try {
       const response = await apiFetch(
         editing
-          ? `http://localhost:5000/api/users/${editingUser.id}`
-          : "http://localhost:5000/api/users",
+          ? `https://inventrack-backend-aofg.onrender.com/api/users/${editingUser.id}`
+          : "https://inventrack-backend-aofg.onrender.com/api/users",
         {
           method: editing ? "PATCH" : "POST",
           headers: {
@@ -743,7 +743,7 @@ async function handleAddProduct(event) {
 
     setUsersMessage("");
     try {
-      const response = await apiFetch(`http://localhost:5000/api/users/${user.id}/status`, {
+      const response = await apiFetch(`https://inventrack-backend-aofg.onrender.com/api/users/${user.id}/status`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
@@ -771,7 +771,7 @@ async function handleAddProduct(event) {
 
     setUsersMessage("");
     try {
-      const response = await apiFetch(`http://localhost:5000/api/users/${user.id}`, {
+      const response = await apiFetch(`https://inventrack-backend-aofg.onrender.com/api/users/${user.id}`, {
         method: "DELETE",
         headers: { Authorization: `Bearer ${authToken}` },
       });
@@ -791,7 +791,7 @@ async function handleAddProduct(event) {
     setSuppliersLoading(true);
     setSupplierMessage("");
     try {
-      const response = await apiFetch("http://localhost:5000/api/suppliers");
+      const response = await apiFetch("https://inventrack-backend-aofg.onrender.com/api/suppliers");
       const result = await response.json();
       if (!response.ok || !result.success) {
         throw new Error(result.message || "Could not load suppliers.");
@@ -844,8 +844,8 @@ async function handleAddProduct(event) {
     try {
       const response = await apiFetch(
         editingSupplier
-          ? `http://localhost:5000/api/suppliers/${editingSupplier.id}`
-          : "http://localhost:5000/api/suppliers",
+          ? `https://inventrack-backend-aofg.onrender.com/api/suppliers/${editingSupplier.id}`
+          : "https://inventrack-backend-aofg.onrender.com/api/suppliers",
         {
           method: editingSupplier ? "PUT" : "POST",
           headers: { "Content-Type": "application/json" },
@@ -879,7 +879,7 @@ async function handleAddProduct(event) {
     if (!window.confirm(`Delete supplier "${supplier.supplier_name}"?`)) return;
     setSupplierMessage("");
     try {
-      const response = await apiFetch(`http://localhost:5000/api/suppliers/${supplier.id}`, {
+      const response = await apiFetch(`https://inventrack-backend-aofg.onrender.com/api/suppliers/${supplier.id}`, {
         method: "DELETE",
       });
       const result = await response.json();
@@ -907,7 +907,7 @@ async function handleAddProduct(event) {
     setPurchasesLoading(true);
     setPurchaseMessage("");
     try {
-      const response = await apiFetch("http://localhost:5000/api/purchases");
+      const response = await apiFetch("https://inventrack-backend-aofg.onrender.com/api/purchases");
       const result = await response.json();
       if (!response.ok || !result.success) {
         throw new Error(result.message || "Could not load purchase history.");
@@ -994,7 +994,7 @@ async function handleAddProduct(event) {
     setPurchaseSaving(true);
     setPurchaseMessage("");
     try {
-      const response = await apiFetch("http://localhost:5000/api/purchases", {
+      const response = await apiFetch("https://inventrack-backend-aofg.onrender.com/api/purchases", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -1053,7 +1053,7 @@ async function handleAddProduct(event) {
     setResetMessageType("");
 
     try {
-      const response = await apiFetch("http://localhost:5000/api/reset/transactions", {
+      const response = await apiFetch("https://inventrack-backend-aofg.onrender.com/api/reset/transactions", {
         method: "POST",
       });
       const result = await response.json();
@@ -2103,7 +2103,7 @@ async function handleAddProduct(event) {
 
       try {
         const response = await apiFetch(
-          `http://localhost:5000/api/products/${product.id}`,
+          `https://inventrack-backend-aofg.onrender.com/api/products/${product.id}`,
           { method: "DELETE" }
         );
 
