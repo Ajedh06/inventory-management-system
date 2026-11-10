@@ -9,7 +9,10 @@ const productRoutes = require("./routes/productRoutes");
 const stockRoutes = require("./routes/stockRoutes");
 const salesRoutes = require("./routes/salesRoutes");
 const authRoutes = require("./routes/authRoutes");
+const supplierRoutes = require("./routes/supplierRoutes");
 const userRoutes = require("./routes/userRoutes");
+const resetRoutes = require("./routes/resetRoutes");
+const purchaseRoutes = require("./routes/purchaseRoutes");
 const app = express();
 
 app.use(cors());
@@ -18,8 +21,11 @@ app.use("/api/products", productRoutes);
 app.use("/api/categories", categoryRoutes);
 app.use("/api/stock", stockRoutes);
 app.use("/api/sales", salesRoutes);
+app.use("/api/suppliers", supplierRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
+app.use("/api/purchases", purchaseRoutes);
+app.use("/api/reset", resetRoutes);
 app.get("/", (req, res) => {
   res.json({
     message: "Inventory Management API is running",

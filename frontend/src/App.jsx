@@ -60,6 +60,42 @@ const [usersMessage, setUsersMessage] = useState("");
 const [userSaving, setUserSaving] = useState(false);
 const [showUserForm, setShowUserForm] = useState(false);
 const [editingUser, setEditingUser] = useState(null);
+const [suppliers, setSuppliers] = useState([]);
+const [suppliersLoading, setSuppliersLoading] = useState(false);
+const [supplierSaving, setSupplierSaving] = useState(false);
+const [supplierMessage, setSupplierMessage] = useState("");
+const [supplierSearch, setSupplierSearch] = useState("");
+const [showSupplierForm, setShowSupplierForm] = useState(false);
+const [editingSupplier, setEditingSupplier] = useState(null);
+const [supplierForm, setSupplierForm] = useState({
+  supplier_name: "",
+  contact_person: "",
+  phone: "",
+  email: "",
+  address: "",
+});
+const [purchases, setPurchases] = useState([]);
+const [purchasesLoading, setPurchasesLoading] = useState(false);
+const [purchaseSaving, setPurchaseSaving] = useState(false);
+const [purchaseMessage, setPurchaseMessage] = useState("");
+const [purchaseForm, setPurchaseForm] = useState({
+  supplier_id: "",
+  purchase_date: new Date().toLocaleDateString("en-CA"),
+  notes: "",
+});
+const [purchaseItems, setPurchaseItems] = useState([]);
+const [purchaseItemDraft, setPurchaseItemDraft] = useState({
+  product_id: "",
+  quantity: "1",
+  purchase_price: "",
+});
+
+const [resetAcknowledged, setResetAcknowledged] = useState(false);
+const [resetConfirmationText, setResetConfirmationText] = useState("");
+const [resetLoading, setResetLoading] = useState(false);
+const [resetMessage, setResetMessage] = useState("");
+const [resetMessageType, setResetMessageType] = useState("");
+
 const [userForm, setUserForm] = useState({
   full_name: "",
   username: "",
@@ -750,6 +786,320 @@ async function handleAddProduct(event) {
     }
   }
 
+  async function refreshSuppliers() {
+    if (!authToken) return;
+    setSuppliersLoading(true);
+    setSupplierMessage("");
+    try {
+      const response = await apiFetch("http://localhost:5000/api/suppliers");
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Could not load suppliers.");
+      }
+      setSuppliers(result.data || []);
+    } catch (err) {
+      setSupplierMessage(err.message || "Could not load suppliers.");
+    } finally {
+      setSuppliersLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (activePage === "Suppliers" && currentUser?.role === "admin") {
+      refreshSuppliers();
+    }
+  }, [activePage, authToken, currentUser?.role]);
+
+  function startEditSupplier(supplier) {
+    setEditingSupplier({
+      id: supplier.id,
+      supplier_name: supplier.supplier_name || "",
+      contact_person: supplier.contact_person || "",
+      phone: supplier.phone || "",
+      email: supplier.email || "",
+      address: supplier.address || "",
+    });
+    setShowSupplierForm(false);
+    setSupplierMessage("");
+  }
+
+  async function handleSaveSupplier(event) {
+    event.preventDefault();
+    const formData = editingSupplier || supplierForm;
+    if (!formData.supplier_name.trim()) {
+      setSupplierMessage("Supplier name is required.");
+      return;
+    }
+
+    setSupplierSaving(true);
+    setSupplierMessage("");
+    const payload = {
+      supplier_name: formData.supplier_name.trim(),
+      contact_person: formData.contact_person.trim(),
+      phone: formData.phone.trim(),
+      email: formData.email.trim(),
+      address: formData.address.trim(),
+    };
+
+    try {
+      const response = await apiFetch(
+        editingSupplier
+          ? `http://localhost:5000/api/suppliers/${editingSupplier.id}`
+          : "http://localhost:5000/api/suppliers",
+        {
+          method: editingSupplier ? "PUT" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }
+      );
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Could not save supplier.");
+      }
+
+      setSupplierMessage(editingSupplier ? "Supplier updated successfully." : "Supplier added successfully.");
+      setEditingSupplier(null);
+      setShowSupplierForm(false);
+      setSupplierForm({
+        supplier_name: "",
+        contact_person: "",
+        phone: "",
+        email: "",
+        address: "",
+      });
+      await refreshSuppliers();
+    } catch (err) {
+      setSupplierMessage(err.message || "Could not save supplier.");
+    } finally {
+      setSupplierSaving(false);
+    }
+  }
+
+  async function handleDeleteSupplier(supplier) {
+    if (!window.confirm(`Delete supplier "${supplier.supplier_name}"?`)) return;
+    setSupplierMessage("");
+    try {
+      const response = await apiFetch(`http://localhost:5000/api/suppliers/${supplier.id}`, {
+        method: "DELETE",
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Could not delete supplier.");
+      }
+      setSupplierMessage("Supplier deleted successfully.");
+      await refreshSuppliers();
+    } catch (err) {
+      setSupplierMessage(err.message || "Could not delete supplier.");
+    }
+  }
+
+  const filteredSuppliers = suppliers.filter((supplier) => {
+    const query = supplierSearch.trim().toLowerCase();
+    return !query ||
+      String(supplier.supplier_name || "").toLowerCase().includes(query) ||
+      String(supplier.contact_person || "").toLowerCase().includes(query) ||
+      String(supplier.phone || "").toLowerCase().includes(query) ||
+      String(supplier.email || "").toLowerCase().includes(query);
+  });
+
+  async function refreshPurchases() {
+    if (!authToken) return;
+    setPurchasesLoading(true);
+    setPurchaseMessage("");
+    try {
+      const response = await apiFetch("http://localhost:5000/api/purchases");
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Could not load purchase history.");
+      }
+      setPurchases(result.data || []);
+    } catch (err) {
+      setPurchaseMessage(err.message || "Could not load purchase history.");
+    } finally {
+      setPurchasesLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (activePage === "Purchases" && currentUser?.role === "admin") {
+      refreshPurchases();
+      refreshSuppliers();
+      refreshProducts();
+    }
+  }, [activePage, authToken, currentUser?.role]);
+
+  // Load sales and purchase data for the dashboard analytics.
+  useEffect(() => {
+    if (activePage === "Dashboard" && authToken) {
+      refreshSalesHistory();
+      if (currentUser?.role === "admin") refreshPurchases();
+    }
+  }, [activePage, authToken, currentUser?.role]);
+
+  function addPurchaseItem(event) {
+    event.preventDefault();
+    const product = products.find(
+      (item) => Number(item.id) === Number(purchaseItemDraft.product_id)
+    );
+    const quantity = Number(purchaseItemDraft.quantity);
+    const price = Number(purchaseItemDraft.purchase_price);
+
+    if (!product) {
+      setPurchaseMessage("Please select a product.");
+      return;
+    }
+    if (!Number.isInteger(quantity) || quantity <= 0) {
+      setPurchaseMessage("Enter a valid purchase quantity.");
+      return;
+    }
+    if (!Number.isFinite(price) || price < 0) {
+      setPurchaseMessage("Enter a valid purchase price.");
+      return;
+    }
+
+    setPurchaseItems((current) => {
+      const existing = current.find(
+        (item) => Number(item.product_id) === Number(product.id)
+      );
+      if (existing) {
+        return current.map((item) =>
+          Number(item.product_id) === Number(product.id)
+            ? { ...item, quantity: item.quantity + quantity, purchase_price: price }
+            : item
+        );
+      }
+      return [...current, {
+        product_id: Number(product.id),
+        product_name: product.name,
+        sku: product.sku,
+        quantity,
+        purchase_price: price,
+      }];
+    });
+    setPurchaseItemDraft({ product_id: "", quantity: "1", purchase_price: "" });
+    setPurchaseMessage("");
+  }
+
+  async function handleCreatePurchase(event) {
+    event.preventDefault();
+    if (!purchaseForm.supplier_id) {
+      setPurchaseMessage("Please select a supplier.");
+      return;
+    }
+    if (purchaseItems.length === 0) {
+      setPurchaseMessage("Add at least one product to this purchase.");
+      return;
+    }
+
+    setPurchaseSaving(true);
+    setPurchaseMessage("");
+    try {
+      const response = await apiFetch("http://localhost:5000/api/purchases", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          supplier_id: Number(purchaseForm.supplier_id),
+          purchase_date: purchaseForm.purchase_date,
+          notes: purchaseForm.notes.trim(),
+          items: purchaseItems.map((item) => ({
+            product_id: Number(item.product_id),
+            quantity: Number(item.quantity),
+            purchase_price: Number(item.purchase_price),
+          })),
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Could not record purchase.");
+      }
+
+      setPurchaseMessage(
+        `Purchase ${result.purchaseNumber} recorded successfully. Total: ${formatCurrency(result.totalAmount)}. Stock has been updated.`
+      );
+      setPurchaseForm({
+        supplier_id: "",
+        purchase_date: new Date().toLocaleDateString("en-CA"),
+        notes: "",
+      });
+      setPurchaseItems([]);
+      await Promise.all([refreshPurchases(), refreshProducts()]);
+    } catch (err) {
+      setPurchaseMessage(err.message || "Could not record purchase.");
+    } finally {
+      setPurchaseSaving(false);
+    }
+  }
+
+  async function handleResetTransactions() {
+    if (currentUser?.role !== "admin") {
+      setResetMessage("Only administrators can reset transaction data.");
+      setResetMessageType("error");
+      return;
+    }
+
+    if (!resetAcknowledged || resetConfirmationText.trim() !== "RESET TRANSACTION DATA") {
+      setResetMessage("Please complete both confirmation steps before continuing.");
+      setResetMessageType("error");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      "This will permanently delete all sales, purchase records, and stock movement history. Products, categories, suppliers, and user accounts will be kept. Continue?"
+    );
+    if (!confirmed) return;
+
+    setResetLoading(true);
+    setResetMessage("");
+    setResetMessageType("");
+
+    try {
+      const response = await apiFetch("http://localhost:5000/api/reset/transactions", {
+        method: "POST",
+      });
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Could not reset transaction data.");
+      }
+
+      // Clear transaction-related UI state after the server confirms the reset.
+      setCart([]);
+      setLastInvoice(null);
+      setSalesHistory([]);
+      setSalesReportItems([]);
+      setPurchases([]);
+      setStockMovements([]);
+      setPurchaseItems([]);
+      setResetAcknowledged(false);
+      setResetConfirmationText("");
+      setResetMessage(
+        `Reset completed. ${result.deleted?.sales ?? 0} sales and ${result.deleted?.purchases ?? 0} purchases were deleted. Your products and master data were preserved.`
+      );
+      setResetMessageType("success");
+
+      // Reload current stock and refresh the dashboard's transaction summaries.
+      const refreshResults = await Promise.allSettled([
+        refreshProducts(),
+        refreshSalesHistory(),
+        refreshPurchases(),
+        refreshStockMovements(),
+      ]);
+      if (refreshResults.some((item) => item.status === "rejected")) {
+        setResetMessage((message) => `${message} Some screen data could not refresh; reload the page if needed.`);
+      }
+    } catch (err) {
+      setResetMessage(err.message || "Reset failed. Please try again.");
+      setResetMessageType("error");
+    } finally {
+      setResetLoading(false);
+    }
+  }
+
+  const purchaseItemsTotal = purchaseItems.reduce(
+    (total, item) => total + Number(item.quantity) * Number(item.purchase_price),
+    0
+  );
+
   // Dashboard statistics calculated from the products and categories loaded from MySQL.
   const lowStockProducts = products
     .filter((product) => Number(product.stock_quantity) <= Number(product.reorder_level))
@@ -831,7 +1181,7 @@ async function handleAddProduct(event) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `inventrack-products-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `inventracker-products-${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -886,7 +1236,7 @@ async function handleAddProduct(event) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `inventrack-sales-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `inventracker-sales-${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -906,6 +1256,10 @@ async function handleAddProduct(event) {
   const salesThisMonth = validSales.filter((sale) => new Date(sale.created_at) >= monthStart);
   const sumGrandTotal = (rows) => rows.reduce((total, sale) => total + Number(sale.grand_total || 0), 0);
   const filteredSalesTotal = sumGrandTotal(filteredSales);
+  const totalSalesRevenue = sumGrandTotal(validSales);
+  const totalPurchaseValue = purchases.reduce(
+    (total, purchase) => total + Number(purchase.total_amount || 0), 0
+  );
 
   const dailySales = Array.from({ length: 7 }, (_, index) => {
     const day = new Date();
@@ -946,6 +1300,9 @@ async function handleAddProduct(event) {
     { name: "Billing", icon: "▧" },
     { name: "Sales", icon: "↗" },
     { name: "Users", icon: "♙" },
+    { name: "Suppliers", icon: "♧" },
+    { name: "Purchases", icon: "▣" },
+    { name: "Reset Test Data", icon: "⚠" },
   ];
 
   const menuItems =
@@ -960,7 +1317,7 @@ async function handleAddProduct(event) {
       <div className="login-screen">
         <div className="login-card login-loading">
           <div className="brand-icon">I</div>
-          <h1>InvenTrack</h1>
+          <h1>InvenTracker</h1>
           <p>Checking your session...</p>
         </div>
       </div>
@@ -974,7 +1331,7 @@ async function handleAddProduct(event) {
           <div className="login-brand">
             <div className="brand-icon">I</div>
             <div>
-              <h1>InvenTrack</h1>
+              <h1>InvenTracker</h1>
               <p>Inventory Management</p>
             </div>
           </div>
@@ -1035,7 +1392,7 @@ async function handleAddProduct(event) {
         <div className="brand">
           <div className="brand-icon">I</div>
           <div>
-            <h2>InvenTrack</h2>
+            <h2>InvenTracker</h2>
             <p>Inventory Management</p>
           </div>
         </div>
@@ -1086,7 +1443,7 @@ async function handleAddProduct(event) {
 
         <section className="content">
           {currentUser?.role !== "admin" &&
-          ["Categories", "Stock Management", "Users"].includes(activePage) ? (
+          ["Categories", "Stock Management", "Users", "Suppliers", "Purchases", "Reset Test Data"].includes(activePage) ? (
             <div className="products-panel">
               <p className="table-message error-message">
                 You do not have permission to access this section.
@@ -1143,9 +1500,82 @@ async function handleAddProduct(event) {
                   <h2>{loading ? "..." : formatCurrency(inventoryValue)}</h2>
                   <span>Based on purchase price × available stock</span>
                 </div>
+
+                <div className="stat-card">
+                  <div className="stat-icon blue">↗</div>
+                  <p>Total Sales Revenue</p>
+                  <h2>{salesLoading ? "..." : formatCurrency(totalSalesRevenue)}</h2>
+                  <span>Revenue from recorded invoices</span>
+                </div>
+
+                {currentUser?.role === "admin" && (
+                  <div className="stat-card">
+                    <div className="stat-icon purple">▣</div>
+                    <p>Total Purchase Value</p>
+                    <h2>{purchasesLoading ? "..." : formatCurrency(totalPurchaseValue)}</h2>
+                    <span>Value of recorded supplier purchases</span>
+                  </div>
+                )}
               </div>
 
               <div className="products-panel" style={{ marginBottom: "24px", padding: "22px" }}>
+                <div className="products-header" style={{ marginBottom: "16px" }}>
+                  <div>
+                    <h2>Sales Performance — Last 7 Days</h2>
+                    <p>Daily sales revenue based on saved invoices.</p>
+                  </div>
+                  <span className="product-count">{formatCurrency(dailySales.reduce((sum, day) => sum + day.total, 0))}</span>
+                </div>
+                <div className="dashboard-chart-scroll"><div className="dashboard-sales-chart" style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: "12px", alignItems: "end", minHeight: "190px" }}>
+                  {dailySales.map((day) => (
+                    <div key={day.label} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "8px", minWidth: 0 }}>
+                      <strong style={{ fontSize: "11px", color: "#64748b", textAlign: "center", overflowWrap: "anywhere" }}>
+                        {day.total > 0 ? formatCurrency(day.total) : "₹0"}
+                      </strong>
+                      <div style={{ height: "125px", width: "100%", display: "flex", alignItems: "end", background: "#f1f0ff", borderRadius: "8px", overflow: "hidden" }}>
+                        <div title={formatCurrency(day.total)} style={{ width: "100%", height: `${Math.max(day.total > 0 ? 8 : 0, (day.total / maxDailySales) * 100)}%`, background: "#5c50e8", borderRadius: "8px 8px 0 0" }} />
+                      </div>
+                      <span style={{ fontSize: "12px", color: "#64748b" }}>{day.label}</span>
+                    </div>
+                  ))}
+                </div></div>
+              </div>
+
+              <div className="products-panel dashboard-analytics-panel" style={{ marginBottom: "24px", padding: "22px" }}>
+                <div className="products-header" style={{ marginBottom: "16px" }}>
+                  <div>
+                    <h2>Top-Selling Products</h2>
+                    <p>Ranked by total units sold across recorded invoices.</p>
+                  </div>
+                  <span className="product-count">Top {topProducts.length}</span>
+                </div>
+                {salesLoading ? (
+                  <p className="table-message">Loading sales analytics...</p>
+                ) : topProducts.length === 0 ? (
+                  <p className="table-message">No sales items are available yet. Create an invoice to see top-selling products.</p>
+                ) : (
+                  <div className="table-wrapper">
+                    <table className="products-table">
+                      <thead>
+                        <tr><th>Rank</th><th>Product</th><th>SKU</th><th>Units Sold</th><th>Sales Revenue</th></tr>
+                      </thead>
+                      <tbody>
+                        {topProducts.map((product, index) => (
+                          <tr key={`${product.sku}-${product.name}`}>
+                            <td>#{index + 1}</td>
+                            <td className="product-name">{product.name}</td>
+                            <td>{product.sku}</td>
+                            <td>{product.quantity}</td>
+                            <td><strong>{formatCurrency(product.revenue)}</strong></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              <div className="products-panel dashboard-analytics-panel low-stock-panel" style={{ marginBottom: "24px", padding: "22px" }}>
                 <div className="products-header" style={{ marginBottom: "16px" }}>
                   <div>
                     <h2>Low Stock Alerts</h2>
@@ -1158,8 +1588,8 @@ async function handleAddProduct(event) {
                 ) : lowStockProducts.length === 0 ? (
                   <p className="table-message">All products have sufficient stock.</p>
                 ) : (
-                  <div style={{ overflowX: "auto" }}>
-                    <table className="products-table" style={{ width: "100%" }}>
+                  <div className="table-wrapper dashboard-low-stock-table">
+                    <table className="products-table dashboard-low-stock-grid" style={{ width: "100%" }}>
                       <thead>
                         <tr>
                           <th>Product</th>
@@ -1227,10 +1657,10 @@ async function handleAddProduct(event) {
               <div className="notice">
                 <span>ⓘ</span>
                 <div>
-                  <strong>Dashboard preview</strong>
+                  <strong>Live business overview</strong>
                   <p>
-                    Dashboard statistics are calculated from your current product and category data.
-                    Billing, sales reports and authentication will be added step by step.
+                    Analytics are calculated from your current products, saved invoices and supplier purchases.
+                    Sales revenue is based on recorded invoice totals; purchase value is based on recorded purchase totals.
                   </p>
                 </div>
               </div>
@@ -2114,7 +2544,7 @@ async function handleAddProduct(event) {
                 <div className="invoice-print-area">
                   <div className="invoice-print-header">
                     <div>
-                      <p className="invoice-print-brand">InvenTrack</p>
+                      <p className="invoice-print-brand">InvenTracker</p>
                       <p>Inventory Management</p>
                       <p>Customer Invoice</p>
                     </div>
@@ -2403,6 +2833,453 @@ async function handleAddProduct(event) {
             </div>
           )}
 
+          {activePage === "Suppliers" && (
+            <div className="products-panel">
+              {currentUser?.role !== "admin" ? (
+                <p className="table-message error-message">Only administrators can manage suppliers.</p>
+              ) : (
+                <>
+                  <div className="products-header">
+                    <div>
+                      <h2>All Suppliers</h2>
+                      <p>Manage supplier contacts for your inventory purchases.</p>
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+                      <span className="product-count">{suppliers.length} suppliers</span>
+                      <button
+                        type="button"
+                        className="add-product-button"
+                        onClick={() => {
+                          setEditingSupplier(null);
+                          setSupplierForm({ supplier_name: "", contact_person: "", phone: "", email: "", address: "" });
+                          setSupplierMessage("");
+                          setShowSupplierForm((shown) => !shown);
+                        }}
+                      >
+                        {showSupplierForm ? "Cancel" : "+ Add Supplier"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div style={{ marginBottom: "18px" }}>
+                    <input
+                      type="search"
+                      aria-label="Search suppliers"
+                      placeholder="Search by supplier, contact person, phone or email"
+                      value={supplierSearch}
+                      onChange={(event) => setSupplierSearch(event.target.value)}
+                      style={{ width: "100%", maxWidth: "460px", padding: "11px", border: "1px solid #cbd5e1", borderRadius: "8px", color: "#0f172a", background: "#fff" }}
+                    />
+                  </div>
+
+                  {(showSupplierForm || editingSupplier) && (
+                    <form className="add-product-form" onSubmit={handleSaveSupplier}>
+                      <h3>{editingSupplier ? "Edit Supplier" : "Add New Supplier"}</h3>
+                      <div className="form-grid">
+                        <label>
+                          Supplier Name *
+                          <input
+                            type="text"
+                            required
+                            maxLength="150"
+                            value={editingSupplier ? editingSupplier.supplier_name : supplierForm.supplier_name}
+                            onChange={(event) => editingSupplier
+                              ? setEditingSupplier({ ...editingSupplier, supplier_name: event.target.value })
+                              : setSupplierForm({ ...supplierForm, supplier_name: event.target.value })}
+                          />
+                        </label>
+                        <label>
+                          Contact Person
+                          <input
+                            type="text"
+                            maxLength="100"
+                            value={editingSupplier ? editingSupplier.contact_person : supplierForm.contact_person}
+                            onChange={(event) => editingSupplier
+                              ? setEditingSupplier({ ...editingSupplier, contact_person: event.target.value })
+                              : setSupplierForm({ ...supplierForm, contact_person: event.target.value })}
+                          />
+                        </label>
+                        <label>
+                          Phone
+                          <input
+                            type="tel"
+                            maxLength="20"
+                            value={editingSupplier ? editingSupplier.phone : supplierForm.phone}
+                            onChange={(event) => editingSupplier
+                              ? setEditingSupplier({ ...editingSupplier, phone: event.target.value })
+                              : setSupplierForm({ ...supplierForm, phone: event.target.value })}
+                          />
+                        </label>
+                        <label>
+                          Email
+                          <input
+                            type="email"
+                            maxLength="150"
+                            value={editingSupplier ? editingSupplier.email : supplierForm.email}
+                            onChange={(event) => editingSupplier
+                              ? setEditingSupplier({ ...editingSupplier, email: event.target.value })
+                              : setSupplierForm({ ...supplierForm, email: event.target.value })}
+                          />
+                        </label>
+                        <label style={{ gridColumn: "1 / -1" }}>
+                          Address
+                          <textarea
+                            rows="3"
+                            value={editingSupplier ? editingSupplier.address : supplierForm.address}
+                            onChange={(event) => editingSupplier
+                              ? setEditingSupplier({ ...editingSupplier, address: event.target.value })
+                              : setSupplierForm({ ...supplierForm, address: event.target.value })}
+                            style={{ width: "100%", padding: "11px", border: "1px solid #cbd5e1", borderRadius: "8px", color: "#0f172a", background: "#fff" }}
+                          />
+                        </label>
+                      </div>
+                      <button className="add-product-button" type="submit" disabled={supplierSaving}>
+                        {supplierSaving ? "Saving..." : editingSupplier ? "Save Changes" : "Add Supplier"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setEditingSupplier(null); setShowSupplierForm(false); }}
+                        style={{ marginLeft: "10px" }}
+                      >
+                        Cancel
+                      </button>
+                    </form>
+                  )}
+
+                  {supplierMessage && <p className="form-message">{supplierMessage}</p>}
+
+                  {suppliersLoading ? (
+                    <p className="table-message">Loading suppliers...</p>
+                  ) : suppliers.length === 0 ? (
+                    <p className="table-message">No suppliers added yet. Select Add Supplier to create your first supplier.</p>
+                  ) : filteredSuppliers.length === 0 ? (
+                    <p className="table-message">No suppliers match your search.</p>
+                  ) : (
+                    <div className="table-wrapper">
+                      <table className="products-table">
+                        <thead>
+                          <tr>
+                            <th>Supplier</th>
+                            <th>Contact Person</th>
+                            <th>Phone</th>
+                            <th>Email</th>
+                            <th>Address</th>
+                            <th>Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filteredSuppliers.map((supplier) => (
+                            <tr key={supplier.id}>
+                              <td className="product-name">{supplier.supplier_name}</td>
+                              <td>{supplier.contact_person || "—"}</td>
+                              <td>{supplier.phone || "—"}</td>
+                              <td>{supplier.email || "—"}</td>
+                              <td>{supplier.address || "—"}</td>
+                              <td>
+                                <button type="button" className="edit-button" onClick={() => startEditSupplier(supplier)}>
+                                  Edit
+                                </button>
+                                <button type="button" className="delete-button" onClick={() => handleDeleteSupplier(supplier)}>
+                                  Delete
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
+          {activePage === "Purchases" && (
+            <div className="products-panel">
+              {currentUser?.role !== "admin" ? (
+                <p className="table-message error-message">Only administrators can manage purchases.</p>
+              ) : (
+                <>
+                  <div className="products-header">
+                    <div>
+                      <h2>Purchase Management</h2>
+                      <p>Record supplier purchases and automatically update product stock.</p>
+                    </div>
+                    <span className="product-count">{purchases.length} purchase(s)</span>
+                  </div>
+
+                  <form className="add-product-form" onSubmit={handleCreatePurchase}>
+                    <h3>Record New Purchase</h3>
+                    <div className="form-grid">
+                      <label>
+                        Supplier *
+                        <select
+                          required
+                          value={purchaseForm.supplier_id}
+                          onChange={(event) => setPurchaseForm({ ...purchaseForm, supplier_id: event.target.value })}
+                        >
+                          <option value="">Select supplier</option>
+                          {suppliers.map((supplier) => (
+                            <option key={supplier.id} value={supplier.id}>{supplier.supplier_name}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        Purchase Date *
+                        <input
+                          type="date"
+                          required
+                          value={purchaseForm.purchase_date}
+                          onChange={(event) => setPurchaseForm({ ...purchaseForm, purchase_date: event.target.value })}
+                        />
+                      </label>
+                      <label style={{ gridColumn: "1 / -1" }}>
+                        Notes
+                        <textarea
+                          rows="2"
+                          value={purchaseForm.notes}
+                          onChange={(event) => setPurchaseForm({ ...purchaseForm, notes: event.target.value })}
+                          placeholder="Optional purchase notes"
+                        />
+                      </label>
+                    </div>
+
+                    <div style={{ marginTop: "20px" }}>
+                      <h3>Add Products</h3>
+                      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "12px", alignItems: "end" }}>
+                        <label>
+                          Product *
+                          <select
+                            value={purchaseItemDraft.product_id}
+                            onChange={(event) => {
+                              const selected = products.find((product) => Number(product.id) === Number(event.target.value));
+                              setPurchaseItemDraft({
+                                ...purchaseItemDraft,
+                                product_id: event.target.value,
+                                purchase_price: selected ? String(selected.purchase_price ?? "") : "",
+                              });
+                            }}
+                          >
+                            <option value="">Select product</option>
+                            {products.map((product) => (
+                              <option key={product.id} value={product.id}>{product.name} ({product.sku})</option>
+                            ))}
+                          </select>
+                        </label>
+                        <label>
+                          Quantity *
+                          <input
+                            type="number"
+                            min="1"
+                            step="1"
+                            value={purchaseItemDraft.quantity}
+                            onChange={(event) => setPurchaseItemDraft({ ...purchaseItemDraft, quantity: event.target.value })}
+                          />
+                        </label>
+                        <label>
+                          Purchase Price (₹) *
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={purchaseItemDraft.purchase_price}
+                            onChange={(event) => setPurchaseItemDraft({ ...purchaseItemDraft, purchase_price: event.target.value })}
+                          />
+                        </label>
+                        <button type="button" className="add-product-button" onClick={addPurchaseItem}>
+                          + Add Item
+                        </button>
+                      </div>
+                    </div>
+
+                    {purchaseItems.length > 0 && (
+                      <div className="table-wrapper" style={{ marginTop: "18px" }}>
+                        <table className="products-table">
+                          <thead>
+                            <tr><th>Product</th><th>SKU</th><th>Quantity</th><th>Unit Price</th><th>Subtotal</th><th>Action</th></tr>
+                          </thead>
+                          <tbody>
+                            {purchaseItems.map((item) => (
+                              <tr key={item.product_id}>
+                                <td className="product-name">{item.product_name}</td>
+                                <td>{item.sku || "—"}</td>
+                                <td>{item.quantity}</td>
+                                <td>{formatCurrency(item.purchase_price)}</td>
+                                <td>{formatCurrency(item.quantity * item.purchase_price)}</td>
+                                <td>
+                                  <button
+                                    type="button"
+                                    className="delete-button"
+                                    onClick={() => setPurchaseItems((current) => current.filter((row) => row.product_id !== item.product_id))}
+                                  >
+                                    Remove
+                                  </button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", marginTop: "18px" }}>
+                      <strong style={{ fontSize: "18px" }}>Purchase Total: {formatCurrency(purchaseItemsTotal)}</strong>
+                      <button className="add-product-button" type="submit" disabled={purchaseSaving || purchaseItems.length === 0 || suppliers.length === 0}>
+                        {purchaseSaving ? "Saving Purchase..." : "Save Purchase"}
+                      </button>
+                    </div>
+                    {suppliers.length === 0 && (
+                      <p className="table-message">Add a supplier in the Suppliers section before recording a purchase.</p>
+                    )}
+                    {purchaseMessage && <p className="form-message" role="status">{purchaseMessage}</p>}
+                  </form>
+
+                  <div className="section-heading" style={{ marginTop: "28px" }}>
+                    <div>
+                      <h2>Purchase History</h2>
+                      <p>Previously recorded supplier purchases.</p>
+                    </div>
+                    <button type="button" onClick={refreshPurchases} disabled={purchasesLoading}>
+                      {purchasesLoading ? "Refreshing..." : "Refresh"}
+                    </button>
+                  </div>
+                  {purchasesLoading ? (
+                    <p className="table-message">Loading purchase history...</p>
+                  ) : purchases.length === 0 ? (
+                    <p className="table-message">No purchases recorded yet.</p>
+                  ) : (
+                    <div className="table-wrapper">
+                      <table className="products-table">
+                        <thead>
+                          <tr><th>Purchase No.</th><th>Supplier</th><th>Date</th><th>Items</th><th>Total Amount</th></tr>
+                        </thead>
+                        <tbody>
+                          {purchases.map((purchase) => (
+                            <tr key={purchase.id}>
+                              <td className="product-name">{purchase.purchase_number}</td>
+                              <td>{purchase.supplier_name || "—"}</td>
+                              <td>{purchase.purchase_date ? new Date(`${String(purchase.purchase_date).slice(0, 10)}T00:00:00`).toLocaleDateString("en-IN") : "—"}</td>
+                              <td>{purchase.total_items}</td>
+                              <td><strong>{formatCurrency(purchase.total_amount)}</strong></td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
+          {activePage === "Reset Test Data" && (
+            <div className="products-panel">
+              {currentUser?.role !== "admin" ? (
+                <p className="table-message error-message">Only administrators can reset transaction data.</p>
+              ) : (
+                <div style={{ maxWidth: "820px" }}>
+                  <div style={{ padding: "20px", border: "1px solid #fecaca", borderRadius: "12px", background: "#fff7f7", marginBottom: "22px" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "10px" }}>
+                      <span style={{ fontSize: "26px" }}>⚠️</span>
+                      <h2 style={{ margin: 0, color: "#991b1b" }}>Reset transaction data</h2>
+                    </div>
+                    <p style={{ margin: "0 0 14px", color: "#7f1d1d", lineHeight: 1.6 }}>
+                      This action permanently removes your test transactions. It cannot be undone.
+                      Take a database backup before continuing.
+                    </p>
+                    <strong style={{ color: "#7f1d1d" }}>The following records will be deleted:</strong>
+                    <ul style={{ color: "#7f1d1d", lineHeight: 1.8, marginBottom: 0 }}>
+                      <li>Sales invoices and their line items</li>
+                      <li>Purchase records and their line items</li>
+                      <li>Stock movement history</li>
+                    </ul>
+                  </div>
+
+                  <div style={{ padding: "20px", border: "1px solid #dbe3ef", borderRadius: "12px", marginBottom: "22px" }}>
+                    <h3 style={{ marginTop: 0 }}>What will be preserved?</h3>
+                    <ul style={{ lineHeight: 1.9, marginBottom: 0 }}>
+                      <li>Products and their current master details</li>
+                      <li>Categories</li>
+                      <li>Suppliers</li>
+                      <li>Admin and Salesman accounts</li>
+                      <li>Existing manual stock adjustments (their net effect is retained)</li>
+                    </ul>
+                  </div>
+
+                  {resetMessage && (
+                    <p
+                      className={`table-message ${resetMessageType === "error" ? "error-message" : ""}`}
+                      role="status"
+                      style={{ marginBottom: "16px" }}
+                    >
+                      {resetMessage}
+                    </p>
+                  )}
+
+                  <div style={{ marginBottom: "16px" }}>
+                    <label style={{ display: "flex", alignItems: "flex-start", gap: "10px", lineHeight: 1.5 }}>
+                      <input
+                        type="checkbox"
+                        checked={resetAcknowledged}
+                        onChange={(event) => {
+                          setResetAcknowledged(event.target.checked);
+                          setResetMessage("");
+                        }}
+                        disabled={resetLoading}
+                        style={{ marginTop: "4px" }}
+                      />
+                      <span>I understand that all sales, purchases, and stock movement history will be permanently deleted.</span>
+                    </label>
+                  </div>
+
+                  <div style={{ marginBottom: "20px" }}>
+                    <label htmlFor="reset-confirmation" style={{ display: "block", fontWeight: 600, marginBottom: "8px" }}>
+                      Type RESET TRANSACTION DATA to confirm
+                    </label>
+                    <input
+                      id="reset-confirmation"
+                      type="text"
+                      value={resetConfirmationText}
+                      onChange={(event) => {
+                        setResetConfirmationText(event.target.value);
+                        setResetMessage("");
+                      }}
+                      placeholder="RESET TRANSACTION DATA"
+                      autoComplete="off"
+                      disabled={resetLoading}
+                      style={{
+                        width: "100%",
+                        maxWidth: "420px",
+                        boxSizing: "border-box",
+                        padding: "12px 14px",
+                        backgroundColor: "#ffffff",
+                        color: "#1f2937",
+                        border: "1px solid #9ca3af",
+                        borderRadius: "6px",
+                        fontSize: "15px",
+                        lineHeight: 1.4,
+                      }}
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    className="delete-button"
+                    onClick={handleResetTransactions}
+                    disabled={
+                      resetLoading ||
+                      !resetAcknowledged ||
+                      resetConfirmationText.trim() !== "RESET TRANSACTION DATA"
+                    }
+                    style={{ opacity: resetLoading || !resetAcknowledged || resetConfirmationText.trim() !== "RESET TRANSACTION DATA" ? 0.55 : 1, cursor: resetLoading ? "wait" : "pointer" }}
+                  >
+                    {resetLoading ? "Resetting transaction data..." : "Reset Transaction Data"}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
           {activePage === "Users" && (
             <div className="products-panel">
               {currentUser?.role !== "admin" ? (
@@ -2556,7 +3433,7 @@ async function handleAddProduct(event) {
             </div>
           )}
 
-          {activePage !== "Dashboard" && activePage !== "Products" && activePage !== "Categories" && activePage !== "Stock Management" && activePage !== "Billing" && activePage !== "Sales" && activePage !== "Users" && (
+          {activePage !== "Dashboard" && activePage !== "Products" && activePage !== "Categories" && activePage !== "Stock Management" && activePage !== "Billing" && activePage !== "Sales" && activePage !== "Users" && activePage !== "Suppliers" && activePage !== "Purchases" && activePage !== "Reset Test Data" && (
             <div className="products-panel">
               <h2>{activePage}</h2>
               <p>This section is not implemented yet. We'll build it in the upcoming steps.</p>

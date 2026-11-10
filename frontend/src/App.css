@@ -1349,3 +1349,217 @@ button {
   padding: 7px 9px;
   white-space: nowrap;
 }
+
+
+
+/* ===== Purchase Management form light-theme fix ===== */
+.products-panel:has(textarea[placeholder="Optional purchase notes"]) .add-product-form {
+  color: #172033;
+}
+
+.products-panel:has(textarea[placeholder="Optional purchase notes"]) .add-product-form label {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  min-width: 0;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.products-panel:has(textarea[placeholder="Optional purchase notes"]) .add-product-form input,
+.products-panel:has(textarea[placeholder="Optional purchase notes"]) .add-product-form select,
+.products-panel:has(textarea[placeholder="Optional purchase notes"]) .add-product-form textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 11px 12px;
+  border: 1px solid #dfe1eb;
+  border-radius: 7px;
+  background: #ffffff !important;
+  color: #172033 !important;
+  font: inherit;
+  font-size: 13px;
+  color-scheme: light;
+  box-shadow: none;
+}
+
+.products-panel:has(textarea[placeholder="Optional purchase notes"]) .add-product-form textarea {
+  min-height: 76px;
+  resize: vertical;
+}
+
+.products-panel:has(textarea[placeholder="Optional purchase notes"]) .add-product-form input::placeholder,
+.products-panel:has(textarea[placeholder="Optional purchase notes"]) .add-product-form textarea::placeholder {
+  color: #94a3b8;
+  opacity: 1;
+}
+
+.products-panel:has(textarea[placeholder="Optional purchase notes"]) .add-product-form input:focus,
+.products-panel:has(textarea[placeholder="Optional purchase notes"]) .add-product-form select:focus,
+.products-panel:has(textarea[placeholder="Optional purchase notes"]) .add-product-form textarea:focus {
+  outline: 2px solid #c9c4ff;
+  border-color: #5c50e8;
+}
+
+.products-panel:has(textarea[placeholder="Optional purchase notes"]) .add-product-form button {
+  font: inherit;
+}
+
+@media (max-width: 600px) {
+  .products-panel:has(textarea[placeholder="Optional purchase notes"]) .add-product-form {
+    padding: 16px;
+  }
+}
+
+
+/* ===== Mobile sidebar navigation fix ===== */
+@media (max-width: 700px) {
+  .sidebar {
+    width: 72px;
+    padding: 20px 10px;
+    z-index: 1000;
+  }
+
+  /* Keep every navigation item visible, not only the active page. */
+  .sidebar nav,
+  .sidebar nav .nav-item {
+    display: grid;
+  }
+
+  .sidebar .nav-item {
+    width: 100%;
+    min-height: 48px;
+    justify-content: center;
+    align-items: center;
+    padding: 12px 5px;
+    font-size: 0;
+  }
+
+  .sidebar .nav-item > span {
+    display: inline-block;
+    font-size: 20px;
+    line-height: 1;
+  }
+
+  .sidebar .nav-item:not(.active) {
+    display: flex;
+  }
+
+  .sidebar .brand > div:last-child,
+  .sidebar .menu-label,
+  .sidebar .sidebar-bottom > div:last-child {
+    display: none;
+  }
+
+  .sidebar .brand {
+    justify-content: center;
+    padding: 0 0 30px;
+  }
+
+  .sidebar .sidebar-bottom {
+    justify-content: center;
+  }
+
+  .main {
+    margin-left: 72px;
+    min-width: 0;
+  }
+
+  .content {
+    min-width: 0;
+    width: 100%;
+  }
+}
+
+
+
+/* ===== Mobile dashboard analytics refinements ===== */
+.dashboard-chart-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 8px;
+}
+
+.dashboard-sales-chart {
+  min-width: 520px;
+}
+
+.dashboard-sales-chart > div {
+  min-width: 0;
+}
+
+.dashboard-sales-chart strong {
+  white-space: nowrap;
+  overflow-wrap: normal !important;
+  word-break: keep-all;
+  font-size: 10px !important;
+}
+
+.dashboard-analytics-panel {
+  min-width: 0;
+}
+
+.dashboard-analytics-panel .table-wrapper {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.dashboard-analytics-panel .products-table {
+  min-width: 560px;
+  width: 100%;
+  table-layout: auto;
+}
+
+.dashboard-analytics-panel .products-table th,
+.dashboard-analytics-panel .products-table td {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.dashboard-low-stock-grid {
+  min-width: 480px !important;
+}
+
+@media (max-width: 700px) {
+  .dashboard-chart-scroll {
+    margin-right: -2px;
+  }
+
+  .dashboard-sales-chart {
+    min-width: 500px;
+    gap: 8px !important;
+  }
+
+  .dashboard-sales-chart strong {
+    font-size: 9px !important;
+  }
+
+  .dashboard-analytics-panel {
+    padding: 16px !important;
+  }
+
+  .dashboard-analytics-panel .products-header {
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .dashboard-analytics-panel .products-header h2 {
+    font-size: 15px;
+  }
+
+  .dashboard-analytics-panel .products-header p {
+    font-size: 11px;
+    line-height: 1.5;
+  }
+}
